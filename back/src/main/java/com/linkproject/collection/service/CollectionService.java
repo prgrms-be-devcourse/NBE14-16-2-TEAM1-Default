@@ -7,7 +7,7 @@ import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.exception.CollectionErrorCode;
 import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.global.error.BusinessException;
-import com.linkproject.member.repository.MemberRepository;
+import com.linkproject.member.entity.Member;
 
 import lombok.RequiredArgsConstructor;
 
@@ -20,21 +20,19 @@ import lombok.RequiredArgsConstructor;
 public class CollectionService {
 
 	private final CollectionRepository collectionRepository;
-	private final MemberRepository memberRepository;
 
 	/**
 	 * 회원의 기본 서랍 "미분류"를 만들고 ID를 돌려준다.
 	 *
-	 * <p>회원가입(#11)·관리자 계정 생성(F-SYS-01)이 회원을 저장한 뒤 호출한다. 호출한 쪽의 트랜잭션에 참여하므로,
-	 * 가입 중 이 메서드나 뒤 작업이 실패하면 회원 저장까지 함께 롤백된다.
+	 * <p>회원가입(#11)·관리자 계정 생성(#50)이 회원을 저장한 직후 저장된 회원 객체를 넘겨 호출한다.
+	 * 다른 도메인의 Repository를 직접 쓰지 않도록 회원 ID가 아니라 객체를 받는다.
+	 * 호출한 쪽의 트랜잭션에 참여하므로, 가입 중 이 메서드나 뒤 작업이 실패하면 회원 저장까지 함께 롤백된다.
 	 * 이미 기본 서랍이 있으면 새로 만들지 않고 기존 서랍 ID를 돌려준다 (회원당 기본 서랍 하나).
-	 * 회원은 조회하지 않고 참조만 걸며, 없는 회원이면 저장할 때 외래 키 제약으로 실패한다.
 	 */
 	@Transactional
-	public Long createDefaultCollection(Long memberId) {
-		return collectionRepository.findDefaultByMemberId(memberId)
-				.orElseGet(() -> collectionRepository.save(
-						Collection.createDefault(memberRepository.getReferenceById(memberId))))
+	public Long createDefaultCollection(Member member) {
+		return collectionRepository.findDefaultByMemberId(member.getId())
+				.orElseGet(() -> collectionRepository.save(Collection.createDefault(member)))
 				.getId();
 	}
 

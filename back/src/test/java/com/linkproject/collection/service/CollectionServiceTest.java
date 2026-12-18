@@ -54,7 +54,7 @@ class CollectionServiceTest {
 
 	@Test
 	void 기본_서랍은_미분류_이름과_기본_여부로_만들어진다() {
-		Long collectionId = collectionService.createDefaultCollection(me.getId());
+		Long collectionId = collectionService.createDefaultCollection(me);
 
 		Collection collection = collectionRepository.findById(collectionId).orElseThrow();
 		assertThat(collection.getMemberId()).isEqualTo(me.getId());
@@ -66,8 +66,8 @@ class CollectionServiceTest {
 
 	@Test
 	void 두_번_호출해도_회원당_기본_서랍은_하나다() {
-		Long firstId = collectionService.createDefaultCollection(me.getId());
-		Long secondId = collectionService.createDefaultCollection(me.getId());
+		Long firstId = collectionService.createDefaultCollection(me);
+		Long secondId = collectionService.createDefaultCollection(me);
 
 		assertThat(secondId).isEqualTo(firstId);
 		assertThat(collectionRepository.count()).isEqualTo(1);
@@ -75,8 +75,8 @@ class CollectionServiceTest {
 
 	@Test
 	void 다른_회원은_각자_같은_이름의_기본_서랍을_가진다() {
-		Long mine = collectionService.createDefaultCollection(me.getId());
-		Long others = collectionService.createDefaultCollection(other.getId());
+		Long mine = collectionService.createDefaultCollection(me);
+		Long others = collectionService.createDefaultCollection(other);
 
 		assertThat(mine).isNotEqualTo(others);
 		assertThat(collectionService.getDefaultCollection(other.getId()).getName()).isEqualTo("미분류");
@@ -84,7 +84,7 @@ class CollectionServiceTest {
 
 	@Test
 	void 같은_회원은_미분류와_같은_이름의_서랍을_만들_수_없다() {
-		collectionService.createDefaultCollection(me.getId());
+		collectionService.createDefaultCollection(me);
 
 		assertThatThrownBy(() -> collectionRepository.saveAndFlush(Collection.create(me, "미분류")))
 				.isInstanceOf(DataIntegrityViolationException.class);
@@ -100,29 +100,22 @@ class CollectionServiceTest {
 	}
 
 	@Test
-	void 없는_회원에게는_서랍을_만들_수_없다() {
-		assertThatThrownBy(() -> collectionService.createDefaultCollection(999_999L))
-				.isInstanceOf(DataIntegrityViolationException.class);
-		assertThat(collectionRepository.count()).isZero();
-	}
-
-	@Test
 	void 내_기본_서랍을_조회한다() {
-		Long collectionId = collectionService.createDefaultCollection(me.getId());
+		Long collectionId = collectionService.createDefaultCollection(me);
 
 		assertThat(collectionService.getDefaultCollection(me.getId()).getId()).isEqualTo(collectionId);
 	}
 
 	@Test
 	void 내_서랍은_조회된다() {
-		Long collectionId = collectionService.createDefaultCollection(me.getId());
+		Long collectionId = collectionService.createDefaultCollection(me);
 
 		assertThat(collectionService.getMyCollection(me.getId(), collectionId).getId()).isEqualTo(collectionId);
 	}
 
 	@Test
 	void 다른_회원의_서랍은_없는_서랍처럼_404다() {
-		Long othersCollectionId = collectionService.createDefaultCollection(other.getId());
+		Long othersCollectionId = collectionService.createDefaultCollection(other);
 
 		assertThatThrownBy(() -> collectionService.getMyCollection(me.getId(), othersCollectionId))
 				.isInstanceOf(BusinessException.class)
@@ -152,7 +145,7 @@ class CollectionServiceTest {
 		// 회원가입(#11)이 같은 트랜잭션에서 회원을 저장하고 기본 서랍을 만든 뒤 실패하는 상황
 		assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(status -> {
 			Member member = memberRepository.save(Member.create("signup@test.com", "{bcrypt}hash", "가입자"));
-			collectionService.createDefaultCollection(member.getId());
+			collectionService.createDefaultCollection(member);
 			throw new IllegalStateException("가입 중 실패");
 		})).isInstanceOf(IllegalStateException.class);
 
