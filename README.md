@@ -28,6 +28,14 @@ cd front && npm install
 
 IntelliJ: Settings → Editor → Code Style → Java → 톱니바퀴 → Import Scheme → `back/rule-config/naver-intellij-formatter.xml`
 
+**줄바꿈(LF)** — 모든 텍스트 파일은 LF로 받는다. 최상위 `.gitattributes`가 OS·Git 설정과 관계없이 정해 주므로 따로 할 일은 없다. (네이버 Checkstyle은 CRLF가 있으면 `newline-lf` 경고로 빌드가 실패한다)
+
+`.gitattributes`가 들어오기 전에 Windows에서 받아 Checkstyle이 `Line must end with LF, not CRLF`로 실패하면, 최상위에서 한 번만 다시 받는다. 커밋하지 않은 변경이 있으면 먼저 커밋하거나 stash한다.
+
+```bash
+git rm -r --cached . -q && git reset --hard
+```
+
 ## 기술 스택
 
 | 구분 | 내용 |
