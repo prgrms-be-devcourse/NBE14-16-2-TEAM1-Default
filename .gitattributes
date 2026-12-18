@@ -1,0 +1,21 @@
+# 줄바꿈은 OS와 관계없이 LF로 통일한다 (네이버 Checkstyle 규칙 newline-lf, EditorConfig end_of_line = lf)
+# Windows Git의 기본값 core.autocrlf=true보다 이 설정이 우선한다
+* text=auto eol=lf
+
+# Windows 실행 스크립트는 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 변환하지 않는 binary 파일
+*.jar binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.pdf binary
+*.zip binary
