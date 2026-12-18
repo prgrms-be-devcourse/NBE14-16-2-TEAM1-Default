@@ -73,9 +73,10 @@ com.linkproject
 │   ├── response   ApiResponse, PageResponse
 │   ├── error      ErrorCode, CommonErrorCode, BusinessException
 │   ├── entity     BaseTimeEntity, BaseCreatedTimeEntity
-│   └── config     JpaAuditingConfig
+│   ├── security   AuthMember, LoginMember
+│   └── config     JpaAuditingConfig, SecurityConfig, SpringDocConfig
 ├── auth        우경빈   (에러 코드 15~19)
-├── member      김채운   (10~14)
+├── member      우경빈   (10~14)
 ├── collection  김채운   (20~29)
 ├── link        강민지   (30~39)
 ├── reminder    오세찬   (40~49) 읽음·마감일·검색·알림
@@ -83,7 +84,7 @@ com.linkproject
 ├── ai          김채운   (50~59)
 ├── agent       김채운·오세찬 (60~69)
 ├── todo        오세찬   (70~79)
-└── admin       강민지   (90~99)
+└── admin       강민지·우경빈 (90~99) 관리자 계정 생성·정지는 우경빈
 ```
 
 ## 공통 코드 사용법
@@ -117,7 +118,25 @@ throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL, Map.of("conflicts"
 
 **엔티티** — created_at·updated_at이 있으면 `BaseTimeEntity`, created_at만 있으면 `BaseCreatedTimeEntity`를 상속한다.
 
-**인증** — Spring Security·JWT·메일·OAuth2 의존성은 인증 담당(우경빈) 작업에서 추가한다. 그 전까지는 모든 API가 인증 없이 열려 있다.
+**로그인 사용자** — Controller 파라미터에 `@LoginMember AuthMember`를 붙이면 로그인한 회원의 ID·역할을 받는다. 권한 확인은 Service에서 memberId로 한다.
+
+```java
+@GetMapping("/api/links/{linkId}")
+public ResponseEntity<ApiResponse<LinkDetail>> detail(@LoginMember AuthMember member, @PathVariable Long linkId) {
+    return ResponseEntity.ok(ApiResponse.ok(linkService.getDetail(member.memberId(), linkId)));
+}
+```
+
+- 지금은 JWT 인증 필터가 없어 모든 API가 열려 있고, 인증 정보 없이 호출하면 `member`는 null이다. JWT 필터(#12)가 들어오면 🔐 API는 필터에서 401로 막힌다.
+- 테스트에서는 인증 정보를 직접 넣는다.
+
+```java
+AuthMember member = new AuthMember(1L, Role.USER);
+var auth = UsernamePasswordAuthenticationToken.authenticated(member, null, member.authorities());
+mockMvc.perform(get("/api/links/1").with(authentication(auth)));
+```
+
+- 비밀번호는 `PasswordEncoder`(BCrypt) 빈으로 해시한다.
 
 ## 브랜치·협업 규칙
 
