@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.linkproject.global.config.JpaAuditingConfig;
 import com.linkproject.member.entity.Member;
@@ -21,6 +22,9 @@ class MemberRepositoryTest {
 
 	@Autowired
 	private MemberRepository memberRepository;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
 
 	@Test
 	void 가입하면_USER_ACTIVE로_저장되고_생성일이_채워진다() {
@@ -48,5 +52,13 @@ class MemberRepositoryTest {
 
 		assertThatThrownBy(() -> memberRepository.saveAndFlush(Member.create("user@test.com", "{bcrypt}hash", "다른이")))
 				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void 역할과_상태는_ERD대로_VARCHAR_컬럼에_저장한다() {
+		String sql = "select data_type from information_schema.columns where table_name = 'MEMBER' and column_name = ?";
+
+		assertThat(jdbcTemplate.queryForObject(sql, String.class, "ROLE")).isEqualTo("CHARACTER VARYING");
+		assertThat(jdbcTemplate.queryForObject(sql, String.class, "STATUS")).isEqualTo("CHARACTER VARYING");
 	}
 }

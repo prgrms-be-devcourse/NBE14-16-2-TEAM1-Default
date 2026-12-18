@@ -2,6 +2,9 @@ package com.linkproject.member.entity;
 
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import com.linkproject.global.entity.BaseTimeEntity;
 
 import jakarta.persistence.Column;
@@ -44,11 +47,14 @@ public class Member extends BaseTimeEntity {
 	@Column(nullable = false, length = NICKNAME_MAX_LENGTH)
 	private String nickname;
 
+	// Hibernate 7은 enum을 DB enum 타입으로 만든다. ERD대로 VARCHAR로 저장해 값을 추가해도 테이블을 바꾸지 않게 한다
 	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
 	@Column(nullable = false, length = 10)
 	private Role role;
 
 	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
 	@Column(nullable = false, length = 10)
 	private MemberStatus status;
 
