@@ -1,0 +1,52 @@
+package com.linkproject.member.repository;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+
+import com.linkproject.global.config.JpaAuditingConfig;
+import com.linkproject.member.entity.Member;
+import com.linkproject.member.entity.MemberStatus;
+import com.linkproject.member.entity.Role;
+
+/** @DataJpaTest는 @Configuration을 불러오지 않으므로 created_at을 채우려면 JpaAuditingConfig를 직접 가져온다. */
+@DataJpaTest
+@Import(JpaAuditingConfig.class)
+class MemberRepositoryTest {
+
+	@Autowired
+	private MemberRepository memberRepository;
+
+	@Test
+	void 가입하면_USER_ACTIVE로_저장되고_생성일이_채워진다() {
+		Member saved = memberRepository.saveAndFlush(Member.create("user@test.com", "{bcrypt}hash", "링크왕"));
+
+		assertThat(saved.getId()).isNotNull();
+		assertThat(saved.getRole()).isEqualTo(Role.USER);
+		assertThat(saved.getStatus()).isEqualTo(MemberStatus.ACTIVE);
+		assertThat(saved.getCreatedAt()).isNotNull();
+		assertThat(saved.getUpdatedAt()).isNotNull();
+	}
+
+	@Test
+	void 이메일로_조회하고_중복을_확인한다() {
+		memberRepository.save(Member.create("user@test.com", "{bcrypt}hash", "링크왕"));
+
+		assertThat(memberRepository.findByEmail("user@test.com")).isPresent();
+		assertThat(memberRepository.existsByEmail("user@test.com")).isTrue();
+		assertThat(memberRepository.existsByEmail("other@test.com")).isFalse();
+	}
+
+	@Test
+	void 같은_이메일은_저장할_수_없다() {
+		memberRepository.saveAndFlush(Member.create("user@test.com", "{bcrypt}hash", "링크왕"));
+
+		assertThatThrownBy(() -> memberRepository.saveAndFlush(Member.create("user@test.com", "{bcrypt}hash", "다른이")))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+}

@@ -1,0 +1,82 @@
+package com.linkproject.member.entity;
+
+import java.time.LocalDateTime;
+
+import com.linkproject.global.entity.BaseTimeEntity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 회원. 컬럼과 제약은 ERD v3.2 member를 따른다.
+ *
+ * <p>객체는 {@link #create}로만 만든다. 역할(USER)과 상태(ACTIVE) 기본값을 한곳에서 정한다.
+ */
+@Entity
+@Table(name = "member")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Member extends BaseTimeEntity {
+
+	public static final int EMAIL_MAX_LENGTH = 100;
+	public static final int NICKNAME_MAX_LENGTH = 10;
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@Column(nullable = false, unique = true, length = EMAIL_MAX_LENGTH)
+	private String email;
+
+	/** BCrypt 해시. 원문 비밀번호는 저장하지 않는다. */
+	@Column(nullable = false)
+	private String password;
+
+	@Column(nullable = false, length = NICKNAME_MAX_LENGTH)
+	private String nickname;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 10)
+	private Role role;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 10)
+	private MemberStatus status;
+
+	@Column(name = "last_login_at")
+	private LocalDateTime lastLoginAt;
+
+	@Column(name = "withdrawn_at")
+	private LocalDateTime withdrawnAt;
+
+	private Member(String email, String encodedPassword, String nickname, Role role) {
+		this.email = email;
+		this.password = encodedPassword;
+		this.nickname = nickname;
+		this.role = role;
+		this.status = MemberStatus.ACTIVE;
+	}
+
+	/** 일반 회원 가입. 비밀번호는 반드시 PasswordEncoder로 해시한 값을 넘긴다. */
+	public static Member create(String email, String encodedPassword, String nickname) {
+		return new Member(email, encodedPassword, nickname, Role.USER);
+	}
+
+	/** 로그인에 성공하면 호출한다. 브리핑 대상(최근 7일 로그인) 판단에 쓴다. */
+	public void updateLastLoginAt(LocalDateTime loginAt) {
+		this.lastLoginAt = loginAt;
+	}
+
+	public boolean isActive() {
+		return status == MemberStatus.ACTIVE;
+	}
+}
