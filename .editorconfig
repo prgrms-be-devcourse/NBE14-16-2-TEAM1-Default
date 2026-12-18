@@ -1,0 +1,33 @@
+# 팀 코드 컨벤션: 에디터 기본값을 Checkstyle(백엔드)·Prettier(프론트엔드)와 맞춘다
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# 백엔드: 네이버 코딩 컨벤션 (하드 탭, 탭 너비 4, 한 줄 120자)
+[back/**]
+indent_style = tab
+indent_size = 4
+tab_width = 4
+max_line_length = 120
+
+[back/**.{yml,yaml}]
+indent_style = space
+indent_size = 2
+
+# 프론트엔드: Prettier와 같게 (2칸, 한 줄 100자)
+[front/**]
+indent_style = space
+indent_size = 2
+max_line_length = 100
+
+# 최상위 설정 파일 (package.json, GitHub Actions 등)
+[*.{json,yml,yaml,mjs,js,md}]
+indent_style = space
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false

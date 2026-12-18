@@ -1,0 +1,13 @@
+{
+  "name": "linkproject",
+  "private": true,
+  "description": "링크서랍 저장소 공통 도구: 커밋 메시지 검사(commitlint), 커밋 전 검사(Husky + lint-staged)",
+  "scripts": {
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0"
+  }
+}

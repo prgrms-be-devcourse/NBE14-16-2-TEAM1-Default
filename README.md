@@ -1,0 +1,151 @@
+# 링크서랍 (LinkDrawer)
+
+흩어진 링크를 서랍별로 모아 두면, AI 비서가 정리·검색·브리핑·할 일 제안까지 대신 해 주는 개인 링크 관리 서비스.
+
+데브코스 웹 백엔드 14기 16회차 · 2차 프로젝트 TEAM1
+
+## 폴더 구조
+
+```
+LinkProject/
+├── back/                  Spring Boot 백엔드 (IntelliJ)
+│   └── rule-config/       네이버 Checkstyle 규칙, IntelliJ 포매터
+├── front/                 Next.js 프론트엔드
+├── .github/               이슈·PR 템플릿, GitHub Actions(CI)
+├── .claude/skills/        프론트엔드 AI 에이전트 스킬
+├── .husky/                커밋 훅 (커밋 메시지·린트 검사)
+├── commitlint.config.mjs  커밋 메시지 규칙
+├── lint-staged.config.mjs 커밋 직전 검사 대상
+└── .editorconfig          에디터 기본값 (back 탭, front 2칸)
+```
+
+## 처음 받았을 때 (한 번만)
+
+```bash
+npm install            # 최상위에서. 커밋 훅(Husky)이 켜진다
+cd front && npm install
+```
+
+IntelliJ: Settings → Editor → Code Style → Java → 톱니바퀴 → Import Scheme → `back/rule-config/naver-intellij-formatter.xml`
+
+## 기술 스택
+
+| 구분 | 내용 |
+|---|---|
+| back | Java 25, Spring Boot 4.2.1, Gradle 9.9.4, Spring Web MVC, Spring Data JPA, Validation, H2, Lombok, DevTools, springdoc-openapi 3.3.0, Checkstyle 14.5.0 |
+| front | Next.js 16, React 19, TypeScript, Tailwind CSS 4, ESLint, Prettier |
+
+## 실행 방법
+
+### back
+
+IntelliJ에서 **`back` 폴더를 열면** Gradle 프로젝트로 인식된다. JDK는 25를 선택한다.
+
+```bash
+cd back
+./gradlew bootRun      # 서버 실행 (http://localhost:8080)
+./gradlew test         # 테스트
+./gradlew build        # 컴파일 + 테스트 + Checkstyle (CI와 같음)
+./gradlew checkstyleMain  # 네이버 컨벤션 검사만
+```
+
+- 프로필: 지정하지 않으면 `local`(H2 메모리 DB). 공통 설정은 `application.yml`, 환경별 설정은 `application-{프로필}.yml`
+- 시간대: KST(Asia/Seoul)
+- Swagger UI: http://localhost:8080/swagger-ui.html
+- H2 콘솔: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:linkproject`)
+
+### front
+
+```bash
+cd front
+npm install
+npm run dev            # 개발 서버 (http://localhost:3000)
+npm run format         # Prettier로 정리
+npm run lint           # ESLint (경고 0개여야 통과)
+npm run typecheck      # 타입 검사
+```
+
+## 백엔드 패키지 구조
+
+```
+com.linkproject
+├── global
+│   ├── response   ApiResponse, PageResponse
+│   ├── error      ErrorCode, CommonErrorCode, BusinessException
+│   ├── entity     BaseTimeEntity, BaseCreatedTimeEntity
+│   └── config     JpaAuditingConfig
+├── auth        우경빈   (에러 코드 15~19)
+├── member      김채운   (10~14)
+├── collection  김채운   (20~29)
+├── link        강민지   (30~39)
+├── reminder    오세찬   (40~49) 읽음·마감일·검색·알림
+├── briefing    오세찬   (40~49)
+├── ai          김채운   (50~59)
+├── agent       김채운·오세찬 (60~69)
+├── todo        오세찬   (70~79)
+└── admin       강민지   (90~99)
+```
+
+## 공통 코드 사용법
+
+응답 형식과 에러 코드는 팀 API 명세 "1. 공통 규칙"을 따른다.
+
+**응답** — 성공 code는 항상 200, 실패는 5자리 에러 코드
+
+```java
+return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(linkDetail)); // 생성: HTTP 201
+return ResponseEntity.ok(ApiResponse.ok(linkDetail));                               // 조회·수정: HTTP 200
+return ResponseEntity.ok(ApiResponse.ok());                                         // 삭제: HTTP 200, content null
+return ResponseEntity.ok(ApiResponse.ok(PageResponse.from(page, LinkSummary::from))); // 목록
+```
+
+**에러 코드** — 자기 패키지에 `ErrorCode`를 구현한 enum을 만들고, 번호대를 지킨다 (code = HTTP 상태 3자리 + 도메인 번호 2자리)
+
+```java
+public enum LinkErrorCode implements ErrorCode {
+    LINK_NOT_FOUND(HttpStatus.NOT_FOUND, 40430, "링크를 찾을 수 없습니다.");
+    // httpStatus, code, message 필드와 getter 구현은 CommonErrorCode 참고
+}
+```
+
+**예외** — 서비스에서 던지면 전역 예외 처리기가 응답으로 바꾼다
+
+```java
+throw new BusinessException(LinkErrorCode.LINK_NOT_FOUND);
+throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL, Map.of("conflicts", conflicts)); // content가 필요한 경우
+```
+
+**엔티티** — created_at·updated_at이 있으면 `BaseTimeEntity`, created_at만 있으면 `BaseCreatedTimeEntity`를 상속한다.
+
+**인증** — Spring Security·JWT·메일·OAuth2 의존성은 인증 담당(우경빈) 작업에서 추가한다. 그 전까지는 모든 API가 인증 없이 열려 있다.
+
+## 브랜치·협업 규칙
+
+팀 노션의 "깃 컨벤션"과 "협업 규칙"을 따른다.
+
+- `main`: 배포 브랜치 (직접 push 금지)
+- `develop`: 개발 통합 브랜치. 작업 브랜치는 `develop`에서 따고 `develop`으로 PR
+- 작업 브랜치: 기능 `feat/*`, 버그 수정 `fix/*` (이름 형식은 깃 컨벤션 참고)
+- Issue 작성 → 브랜치 생성 → 커밋 → PR(템플릿, 리뷰어 전체) → CI 통과 + 2명 이상 승인 → Squash and merge
+
+## 컨벤션 자동 검사
+
+| 언제 | 무엇을 | 도구 |
+|---|---|---|
+| 커밋 직전 | 바뀐 프론트엔드 파일에 `eslint --fix`, `prettier --write`. 경고가 하나라도 있으면 커밋 실패 | Husky + lint-staged |
+| 커밋 메시지 작성 시 | 형식 `[이슈번호] type: 제목` (제목 50자 이내). 틀리면 커밋 실패 | commitlint |
+| PR을 열거나 push할 때 | 백엔드: 빌드·테스트·Checkstyle / 프론트엔드: 포맷·린트·타입 검사·빌드 / PR 제목 형식 | GitHub Actions |
+
+**커밋 메시지**
+
+```
+[#12] feat: 링크 추가 API 구현
+
+본문 (무엇을, 왜)
+
+Refs: HUB-TASK-12
+```
+
+type: `feat` 새 기능 · `fix` 버그 수정 · `refactor` 리팩토링 · `style` 포맷 · `docs` 문서 · `test` 테스트 · `chore` 세팅·자잘한 변경 · `build` 빌드·외부 종속성
+
+Squash and merge를 하면 **PR 제목이 커밋 메시지가 되므로**, PR 제목도 같은 형식으로 쓴다.

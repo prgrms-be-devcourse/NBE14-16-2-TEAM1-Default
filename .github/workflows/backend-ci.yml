@@ -1,0 +1,30 @@
+# 백엔드 CI: 컴파일 → 테스트 → Checkstyle(네이버 컨벤션). 실패하면 PR을 머지할 수 없다.
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: back
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: 빌드·테스트·Checkstyle
+        run: ./gradlew build --no-daemon
