@@ -1,0 +1,177 @@
+package com.linkproject.link.entity;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import com.linkproject.collection.entity.Collection;
+import com.linkproject.global.entity.BaseTimeEntity;
+import com.linkproject.member.entity.Member;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 회원이 저장한 링크 (ERD link 테이블).
+ *
+ * <p>회원·서랍은 다른 엔티티(Collection)와 같은 방식으로 {@code @ManyToOne}(지연 로딩)으로 연결하고 FK를 건다.
+ * ID만 필요할 때는 {@link #getMemberId()}, {@link #getCollectionId()}를 쓴다 (회원·서랍을 조회하지 않는다).
+ *
+ * <p>enum 컬럼은 Member와 같이 DB enum 타입이 아닌 VARCHAR로 저장해, 값을 추가해도 테이블을 바꾸지 않게 한다.
+ *
+ * <p>AI 컬럼(summary, enrichStatus, enrichError, suggestedCollectionName)은 P1-A에서 채우지만
+ * 응답 형식이 나중에 바뀌지 않도록 처음부터 포함한다.
+ */
+@Entity
+@Table(
+	name = "link",
+	uniqueConstraints = {
+		// 같은 서랍 안에서 정규화한 URL이 같으면 저장할 수 없다
+		@UniqueConstraint(name = "uk_link_collection_url_hash", columnNames = {"collection_id", "url_hash"})
+	},
+	indexes = {
+		// 서랍별 최근 등록순 목록
+		@Index(name = "idx_link_collection_created", columnList = "collection_id, created_at"),
+		// 미열람 알림 대상 (저장 7일 경과·안 읽음·알림 전)
+		@Index(name = "idx_link_member_unread", columnList = "member_id, read_at, reminded_at, created_at"),
+		// 즐겨찾기 모아 보기
+		@Index(name = "idx_link_member_favorite", columnList = "member_id, is_favorite"),
+		// 마감일 조회
+		@Index(name = "idx_link_member_due_date", columnList = "member_id, due_date")
+	}
+)
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Link extends BaseTimeEntity {
+
+	public static final int URL_MAX_LENGTH = 2048;
+	public static final int TITLE_MAX_LENGTH = 100;
+	public static final int MEMO_MAX_LENGTH = 500;
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "member_id", nullable = false, foreignKey = @ForeignKey(name = "fk_link_member"))
+	private Member member;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "collection_id", nullable = false, foreignKey = @ForeignKey(name = "fk_link_collection"))
+	private Collection collection;
+
+	/** 회원이 입력한 원본 URL */
+	@Column(name = "url", nullable = false, length = URL_MAX_LENGTH)
+	private String url;
+
+	/** 정규화한 URL의 SHA-256 (16진수 64자). 중복 판단에 쓴다 */
+	@Column(name = "url_hash", nullable = false, length = 64)
+	private String urlHash;
+
+	@Column(name = "title", nullable = false, length = TITLE_MAX_LENGTH)
+	private String title;
+
+	@Column(name = "memo", length = MEMO_MAX_LENGTH)
+	private String memo;
+
+	/** 읽은 시각. null이면 안 읽음 (API의 read는 이 값이 있는지로 계산) */
+	@Column(name = "read_at")
+	private LocalDateTime readAt;
+
+	/** 미열람 알림을 보낸 시각. 한 번 알린 링크는 다시 알리지 않는다 */
+	@Column(name = "reminded_at")
+	private LocalDateTime remindedAt;
+
+	/** AI 3줄 요약 */
+	@Column(name = "summary", columnDefinition = "TEXT")
+	private String summary;
+
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	@Column(name = "enrich_status", nullable = false, length = 10)
+	private EnrichStatus enrichStatus;
+
+	@Column(name = "enrich_error")
+	private String enrichError;
+
+	/** AI 추천 서랍 이름 (기존 서랍 이름이거나 새 서랍 이름) */
+	@Column(name = "suggested_collection_name", length = 20)
+	private String suggestedCollectionName;
+
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	@Column(name = "source", nullable = false, length = 10)
+	private LinkSource source;
+
+	@Column(name = "is_favorite", nullable = false)
+	private boolean favorite;
+
+	@Column(name = "due_date")
+	private LocalDate dueDate;
+
+	private Link(Member member, Collection collection, String url, String urlHash, String title, String memo,
+		LinkSource source) {
+		this.member = member;
+		this.collection = collection;
+		this.url = url;
+		this.urlHash = urlHash;
+		this.title = title;
+		this.memo = memo;
+		this.source = source;
+		this.enrichStatus = EnrichStatus.PENDING;
+		this.favorite = false;
+	}
+
+	/**
+	 * 새 링크를 만든다. 보강 상태는 PENDING, 안 읽음, 즐겨찾기 아님으로 시작한다.
+	 *
+	 * @param member     링크를 저장하는 회원
+	 * @param collection 링크를 담을 서랍 (CollectionService.getMyCollection·getDefaultCollection으로 받은 내 서랍)
+	 * @param urlHash    {@link com.linkproject.link.util.UrlNormalizer#hash(String)}로 만든 값
+	 * @param title      비어 있으면 URL 앞 100자로 채운다
+	 */
+	public static Link create(Member member, Collection collection, String url, String urlHash, String title,
+		String memo, LinkSource source) {
+		return new Link(member, collection, url, urlHash, titleOrUrl(title, url), memo, source);
+	}
+
+	/** 회원 ID. member는 지연 로딩이지만 ID만 꺼낼 때는 회원을 조회하지 않는다. */
+	public Long getMemberId() {
+		return member.getId();
+	}
+
+	/** 서랍 ID. collection은 지연 로딩이지만 ID만 꺼낼 때는 서랍을 조회하지 않는다. */
+	public Long getCollectionId() {
+		return collection.getId();
+	}
+
+	/** API 응답의 read 값. 별도 컬럼 없이 readAt이 있는지로 계산한다. */
+	public boolean isRead() {
+		return readAt != null;
+	}
+
+	private static String titleOrUrl(String title, String url) {
+		if (title != null && !title.isBlank()) {
+			return title.strip();
+		}
+		String trimmedUrl = url.strip();
+		return trimmedUrl.length() > TITLE_MAX_LENGTH ? trimmedUrl.substring(0, TITLE_MAX_LENGTH) : trimmedUrl;
+	}
+}
