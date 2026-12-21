@@ -25,6 +25,10 @@ spring:
       pageable:
         max-page-size: 100
 
+  servlet:
+    multipart:
+      enabled: false
+
 server:
   error:
     include-stacktrace: never
