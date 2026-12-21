@@ -96,6 +96,9 @@ public final class UrlNormalizer {
 			portStart = -1;
 		}
 		String host = portStart < 0 ? hostAndPort : hostAndPort.substring(0, portStart);
+		if (host.isEmpty()) {
+			throw new IllegalArgumentException("호스트가 없는 URL입니다.");
+		}
 		String port = portStart < 0 ? "" : hostAndPort.substring(portStart);
 
 		String asciiHost = host.startsWith("[") ? host : IDN.toASCII(host, IDN.ALLOW_UNASSIGNED);
