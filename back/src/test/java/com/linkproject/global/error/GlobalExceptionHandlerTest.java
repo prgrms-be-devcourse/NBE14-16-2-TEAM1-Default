@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.linkproject.link.exception.LinkErrorCode;
+import com.linkproject.member.repository.MemberRepository;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -109,6 +111,13 @@ class GlobalExceptionHandlerTest {
 	@ValueSource(strings = {"{\"url\": ", "", "   "})
 	void 본문의_JSON_문법이_깨졌거나_비어_있으면_40003이다(String body) throws Exception {
 		expectFail(postJson(body), 400, 40003, "요청 본문을 읽을 수 없습니다.");
+	}
+
+	@Test
+	void 없는_필드로_정렬하면_40000이다() throws Exception {
+		expectFail(mockMvc.perform(get("/test/errors/sort").param("sort", "foo,asc")), 400, 40000,
+			"입력값이 올바르지 않습니다.")
+			.andExpect(jsonPath("$.content.fieldErrors[0].field").value("sort"));
 	}
 
 	@Test
@@ -209,6 +218,14 @@ class GlobalExceptionHandlerTest {
 
 		@Autowired
 		private ValidatedTestService validatedTestService;
+
+		@Autowired
+		private MemberRepository memberRepository;
+
+		@GetMapping("/sort")
+		long sort(Pageable pageable) {
+			return memberRepository.findAll(pageable).getTotalElements();
+		}
 
 		@GetMapping("/business")
 		void business() {

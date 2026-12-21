@@ -5,6 +5,7 @@ import java.util.Iterator;
 import java.util.List;
 
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -92,6 +93,11 @@ public class GlobalExceptionHandler {
 			return respond(CommonErrorCode.INVALID_TYPE, null);
 		}
 		return respond(CommonErrorCode.INVALID_JSON, null);
+	}
+
+	@ExceptionHandler(PropertyReferenceException.class)
+	public ResponseEntity<ApiResponse<Object>> handlePropertyReference(PropertyReferenceException exception) {
+		return invalidInput(List.of(new FieldErrorItem("sort", "정렬할 수 없는 값입니다.")));
 	}
 
 	@ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
