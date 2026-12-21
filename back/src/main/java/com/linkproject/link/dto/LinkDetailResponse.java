@@ -20,6 +20,7 @@ public record LinkDetailResponse(
 	boolean read,
 	LocalDateTime readAt,
 	LocalDate dueDate,
+	boolean overdue,
 	String summary,
 	EnrichStatus enrichStatus,
 	String suggestedCollectionName,
@@ -27,7 +28,8 @@ public record LinkDetailResponse(
 	LocalDateTime updatedAt
 ) {
 
-	public static LinkDetailResponse from(Link link) {
+	public static LinkDetailResponse from(Link link, LocalDate today) {
+		LocalDate dueDate = link.getDueDate();
 		return new LinkDetailResponse(
 			link.getId(),
 			link.getUrl(),
@@ -38,7 +40,8 @@ public record LinkDetailResponse(
 			link.isFavorite(),
 			link.isRead(),
 			link.getReadAt(),
-			link.getDueDate(),
+			dueDate,
+			dueDate != null && dueDate.isBefore(today),
 			link.getSummary(),
 			link.getEnrichStatus(),
 			link.getSuggestedCollectionName(),

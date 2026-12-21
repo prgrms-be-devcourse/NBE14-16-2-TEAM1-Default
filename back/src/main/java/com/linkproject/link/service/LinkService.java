@@ -1,13 +1,22 @@
 package com.linkproject.link.service;
 
+import java.time.LocalDate;
+import java.util.Set;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.error.BusinessException;
+import com.linkproject.global.error.CommonErrorCode;
+import com.linkproject.global.response.PageResponse;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkDetailResponse;
+import com.linkproject.link.dto.LinkSummary;
 import com.linkproject.link.entity.Link;
 import com.linkproject.link.entity.LinkSource;
 import com.linkproject.link.exception.LinkErrorCode;
@@ -20,6 +29,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class LinkService {
+
+	/** 목록 정렬은 최신순·오래된순·이름순만 허용한다 (LINK-02). */
+	private static final Set<String> ALLOWED_SORTS = Set.of("createdAt,DESC", "createdAt,ASC", "title,ASC");
 
 	private final LinkRepository linkRepository;
 	private final CollectionService collectionService;
@@ -38,7 +50,26 @@ public class LinkService {
 
 		Link link = Link.create(collection.getMember(), collection, request.url(), urlHash,
 			request.title(), request.memo(), LinkSource.MANUAL);
-		return LinkDetailResponse.from(linkRepository.save(link));
+		return LinkDetailResponse.from(linkRepository.save(link), LocalDate.now());
+	}
+
+	/** 서랍의 링크 목록 (LINK-02). 남의 서랍이면 40420, 허용하지 않은 정렬이면 40000. */
+	public PageResponse<LinkSummary> getCollectionLinks(Long memberId, Long collectionId, Boolean read,
+		Pageable pageable) {
+		collectionService.getMyCollection(memberId, collectionId);
+		validateSort(pageable.getSort());
+
+		LocalDate today = LocalDate.now();
+		Page<Link> links = linkRepository.findPageByCollectionId(collectionId, read, pageable);
+		return PageResponse.from(links, link -> LinkSummary.from(link, today));
+	}
+
+	private void validateSort(Sort sort) {
+		for (Sort.Order order : sort) {
+			if (!ALLOWED_SORTS.contains(order.getProperty() + "," + order.getDirection().name())) {
+				throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+			}
+		}
 	}
 
 	/** http·https가 아니거나 호스트가 잘못된 URL은 INVALID_URL(40030)로 바꾼다. */
