@@ -109,6 +109,13 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
+	void 응답할_수_없는_형식을_요청하면_본문_없이_406이다() throws Exception {
+		mockMvc.perform(get("/test/errors/param").param("size", "1").accept(MediaType.APPLICATION_XML))
+			.andExpect(status().isNotAcceptable())
+			.andExpect(content().string(""));
+	}
+
+	@Test
 	void 필수_요청_값이_없으면_40002다() throws Exception {
 		expectFail(mockMvc.perform(get("/test/errors/param")), 400, 40002, "필수 요청 값이 없습니다.");
 		expectFail(mockMvc.perform(get("/test/errors/cookie")), 400, 40002, "필수 요청 값이 없습니다.");
