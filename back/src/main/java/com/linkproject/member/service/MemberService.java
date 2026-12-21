@@ -1,0 +1,67 @@
+package com.linkproject.member.service;
+
+import java.util.Locale;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.linkproject.collection.service.CollectionService;
+import com.linkproject.global.error.BusinessException;
+import com.linkproject.member.entity.Member;
+import com.linkproject.member.exception.MemberErrorCode;
+import com.linkproject.member.repository.MemberRepository;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 회원 서비스. 권한 검사는 여기서 하고, 회원 정보를 바꾸는 메서드는 요청한 회원 ID를 받는다 (기능 명세 1장 설계 원칙).
+ */
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class MemberService {
+
+	private final MemberRepository memberRepository;
+	private final PasswordEncoder passwordEncoder;
+	private final CollectionService collectionService;
+
+	/**
+	 * 회원가입 (AUTH-01). 회원을 저장하고 같은 트랜잭션에서 기본 서랍 "미분류"를 만든 뒤 회원 ID를 돌려준다.
+	 *
+	 * <ul>
+	 *   <li>이메일은 앞뒤 공백을 지우고 소문자로 저장·비교한다. 대소문자만 다른 이메일로 계정이 둘 생기지 않게 한다</li>
+	 *   <li>비밀번호는 BCrypt로 해시해서 저장한다</li>
+	 *   <li>기본 서랍 생성까지 실패하면 회원 저장도 함께 롤백된다</li>
+	 *   <li>탈퇴한 회원의 이메일은 익명화되어 있어(#32) 같은 이메일로 다시 가입할 수 있다</li>
+	 * </ul>
+	 */
+	@Transactional
+	public Long signup(String email, String rawPassword, String nickname) {
+		String normalizedEmail = normalizeEmail(email);
+		if (memberRepository.existsByEmail(normalizedEmail)) {
+			throw new BusinessException(MemberErrorCode.DUPLICATE_EMAIL);
+		}
+
+		Member member = saveMember(Member.create(normalizedEmail, passwordEncoder.encode(rawPassword), nickname));
+		collectionService.createDefaultCollection(member);
+		return member.getId();
+	}
+
+	/**
+	 * 중복 확인과 저장 사이에 같은 이메일로 먼저 가입한 요청이 있으면 DB의 UNIQUE(email)에 걸린다.
+	 * 바로 flush해서 그 경우도 DUPLICATE_EMAIL로 돌려준다 (회원 테이블에서 걸릴 수 있는 제약은 email 중복뿐이다).
+	 */
+	private Member saveMember(Member member) {
+		try {
+			return memberRepository.saveAndFlush(member);
+		} catch (DataIntegrityViolationException exception) {
+			throw new BusinessException(MemberErrorCode.DUPLICATE_EMAIL);
+		}
+	}
+
+	static String normalizeEmail(String email) {
+		return email.strip().toLowerCase(Locale.ROOT);
+	}
+}
