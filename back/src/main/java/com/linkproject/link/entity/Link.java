@@ -2,6 +2,7 @@ package com.linkproject.link.entity;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -64,6 +65,8 @@ public class Link extends BaseTimeEntity {
 	public static final int URL_MAX_LENGTH = 2048;
 	public static final int TITLE_MAX_LENGTH = 100;
 	public static final int MEMO_MAX_LENGTH = 500;
+	public static final int SUMMARY_MAX_LENGTH = 1000;
+	public static final int ENRICH_ERROR_MAX_LENGTH = 255;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -95,12 +98,12 @@ public class Link extends BaseTimeEntity {
 	@Column(name = "read_at")
 	private LocalDateTime readAt;
 
-	/** 미열람 알림을 보낸 시각. 한 번 알린 링크는 다시 알리지 않는다 */
+	/** 미열람 알림을 보낸 시각. 값이 있으면 다시 알리지 않고, 안 읽음으로 되돌리면 null로 초기화해 다시 알림 대상이 된다 (D-19) */
 	@Column(name = "reminded_at")
 	private LocalDateTime remindedAt;
 
 	/** AI 3줄 요약 */
-	@Column(name = "summary", columnDefinition = "TEXT")
+	@Column(name = "summary", length = SUMMARY_MAX_LENGTH)
 	private String summary;
 
 	@Enumerated(EnumType.STRING)
@@ -108,11 +111,11 @@ public class Link extends BaseTimeEntity {
 	@Column(name = "enrich_status", nullable = false, length = 10)
 	private EnrichStatus enrichStatus;
 
-	@Column(name = "enrich_error")
+	@Column(name = "enrich_error", length = ENRICH_ERROR_MAX_LENGTH)
 	private String enrichError;
 
 	/** AI 추천 서랍 이름 (기존 서랍 이름이거나 새 서랍 이름) */
-	@Column(name = "suggested_collection_name", length = 20)
+	@Column(name = "suggested_collection_name", length = Collection.NAME_MAX_LENGTH)
 	private String suggestedCollectionName;
 
 	@Enumerated(EnumType.STRING)
@@ -144,12 +147,18 @@ public class Link extends BaseTimeEntity {
 	 *
 	 * @param member     링크를 저장하는 회원
 	 * @param collection 링크를 담을 서랍 (CollectionService.getMyCollection·getDefaultCollection으로 받은 내 서랍)
+	 * @param url        앞뒤 공백을 지우고 저장한다
 	 * @param urlHash    {@link com.linkproject.link.util.UrlNormalizer#hash(String)}로 만든 값
 	 * @param title      비어 있으면 URL 앞 100자로 채운다
+	 * @throws IllegalArgumentException 서랍 주인이 member가 아닌 경우 (남의 서랍에 링크가 들어가지 않게 막는다)
 	 */
 	public static Link create(Member member, Collection collection, String url, String urlHash, String title,
 		String memo, LinkSource source) {
-		return new Link(member, collection, url, urlHash, titleOrUrl(title, url), memo, source);
+		if (!Objects.equals(collection.getMemberId(), member.getId())) {
+			throw new IllegalArgumentException("다른 회원의 서랍에는 링크를 저장할 수 없습니다.");
+		}
+		String trimmedUrl = url.strip();
+		return new Link(member, collection, trimmedUrl, urlHash, titleOrUrl(title, trimmedUrl), memo, source);
 	}
 
 	/** 회원 ID. member는 지연 로딩이지만 ID만 꺼낼 때는 회원을 조회하지 않는다. */
@@ -171,7 +180,6 @@ public class Link extends BaseTimeEntity {
 		if (title != null && !title.isBlank()) {
 			return title.strip();
 		}
-		String trimmedUrl = url.strip();
-		return trimmedUrl.length() > TITLE_MAX_LENGTH ? trimmedUrl.substring(0, TITLE_MAX_LENGTH) : trimmedUrl;
+		return url.length() > TITLE_MAX_LENGTH ? url.substring(0, TITLE_MAX_LENGTH) : url;
 	}
 }

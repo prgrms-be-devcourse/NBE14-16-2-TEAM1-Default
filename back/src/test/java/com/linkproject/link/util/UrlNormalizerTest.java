@@ -57,6 +57,45 @@ class UrlNormalizerTest {
 			.isEqualTo("http://User:Pw@example.com:8080/a");
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"https://example.com/공지",
+		"https://example.com/%ea%b3%b5%ec%a7%80",
+		"https://example.com/%EA%B3%B5%EC%A7%80/"
+	})
+	void 한글_경로와_퍼센트_인코딩_표기가_달라도_해시가_같다(String url) {
+		assertThat(UrlNormalizer.normalize(url)).isEqualTo("https://example.com/%EA%B3%B5%EC%A7%80");
+	}
+
+	@Test
+	void 한글_도메인은_퓨니코드로_바꾼다() {
+		assertThat(UrlNormalizer.normalize("https://예시.kr/")).isEqualTo("https://xn--vv4b11d.kr");
+		assertThat(UrlNormalizer.hash("https://예시.kr/")).isEqualTo(UrlNormalizer.hash("https://XN--VV4B11D.kr"));
+	}
+
+	@Test
+	void 쿼리와_프래그먼트의_한글_공백도_인코딩하고_구분_문자는_그대로_둔다() {
+		assertThat(UrlNormalizer.normalize("https://example.com/search?q=스프링 부트&page=1#목차"))
+			.isEqualTo("https://example.com/search?q=%EC%8A%A4%ED%94%84%EB%A7%81%20%EB%B6%80%ED%8A%B8&page=1"
+				+ "#%EB%AA%A9%EC%B0%A8");
+	}
+
+	@Test
+	void 인코딩할_필요가_없는_문자는_디코딩하고_구분_문자의_인코딩은_유지한다() {
+		assertThat(UrlNormalizer.normalize("https://example.com/%7Euser/a%2Fb?x=%41%26"))
+			.isEqualTo("https://example.com/~user/a%2Fb?x=A%26");
+	}
+
+	@Test
+	void 잘못_쓴_퍼센트는_인코딩한다() {
+		assertThat(UrlNormalizer.normalize("https://example.com/100%")).isEqualTo("https://example.com/100%25");
+	}
+
+	@Test
+	void IPv6_호스트와_포트는_유지한다() {
+		assertThat(UrlNormalizer.normalize("http://[::1]:8080/a/")).isEqualTo("http://[::1]:8080/a");
+	}
+
 	@Test
 	void 해시는_16진수_64자다() {
 		assertThat(UrlNormalizer.hash(BASE)).hasSize(64).matches("[0-9a-f]{64}");
