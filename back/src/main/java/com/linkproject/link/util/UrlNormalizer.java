@@ -27,7 +27,7 @@ import java.util.Locale;
  * {@code #} 뒤 부분과 기본 포트(:443 등)는 명세에 없어 그대로 둔다.
  *
  * <p>예: {@code " HTTPS://Spring.IO/blog/ "}와 {@code "https://spring.io/blog"}는 같은 해시가 된다.
- * http·https 형식 검증(INVALID_URL)은 호출하는 쪽에서 먼저 한다.
+ * 형식이 잘못된 URL은 IllegalArgumentException을 던지므로, 호출하는 쪽에서 INVALID_URL(40030)로 바꾼다.
  */
 public final class UrlNormalizer {
 
@@ -39,7 +39,11 @@ public final class UrlNormalizer {
 	private UrlNormalizer() {
 	}
 
-	/** 정규화한 URL의 SHA-256 해시 (16진수 소문자 64자). */
+	/**
+	 * 정규화한 URL의 SHA-256 해시 (16진수 소문자 64자).
+	 *
+	 * @throws IllegalArgumentException http·https URL이 아니거나, 도메인으로 쓸 수 없는 호스트인 경우 (예: a..b.com)
+	 */
 	public static String hash(String url) {
 		return sha256(normalize(url));
 	}
@@ -47,7 +51,7 @@ public final class UrlNormalizer {
 	/**
 	 * URL을 정규화한다.
 	 *
-	 * @throws IllegalArgumentException http 또는 https URL이 아닌 경우
+	 * @throws IllegalArgumentException http·https URL이 아니거나, 도메인으로 쓸 수 없는 호스트인 경우 (예: a..b.com)
 	 */
 	public static String normalize(String url) {
 		if (url == null || url.isBlank()) {
