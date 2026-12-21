@@ -70,6 +70,16 @@ class LinkListServiceTest {
 	}
 
 	@Test
+	void 생성_시각이_같으면_ID_내림차순으로_정렬된다() {
+		// C를 B와 같은 시각(1일)으로 바꾼다. 최신순이면 A(2일) 다음 C·B가 같은 시각이라 ID가 큰 C가 먼저
+		execute("update link set created_at = :value where id = :id", LocalDateTime.of(2026, 12, 1, 9, 0), linkC);
+
+		PageResponse<LinkSummary> page = list(null, latest());
+
+		assertThat(page.items()).extracting(LinkSummary::title).containsExactly("A", "C", "B");
+	}
+
+	@Test
 	void 오래된순으로_정렬된다() {
 		PageResponse<LinkSummary> page = list(null, Sort.by(Sort.Direction.ASC, "createdAt"));
 

@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.Set;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -60,8 +61,18 @@ public class LinkService {
 		validateSort(pageable.getSort());
 
 		LocalDate today = LocalDate.now();
-		Page<Link> links = linkRepository.findPageByCollectionId(collectionId, read, pageable);
+		Page<Link> links = linkRepository.findPageByCollectionId(collectionId, read, withIdTieBreaker(pageable));
 		return PageResponse.from(links, link -> LinkSummary.from(link, today));
+	}
+
+	/**
+	 * 정렬 값이 같은 링크(같은 제목·같은 생성 시각)의 순서를 id로 고정한다.
+	 * 그래야 페이지를 넘길 때 같은 링크가 겹치거나 빠지지 않는다. 방향은 첫 정렬과 같게 한다.
+	 */
+	private Pageable withIdTieBreaker(Pageable pageable) {
+		Sort sort = pageable.getSort().isSorted() ? pageable.getSort() : Sort.by(Sort.Direction.DESC, "createdAt");
+		Sort.Direction direction = sort.iterator().next().getDirection();
+		return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort.and(Sort.by(direction, "id")));
 	}
 
 	private void validateSort(Sort sort) {
