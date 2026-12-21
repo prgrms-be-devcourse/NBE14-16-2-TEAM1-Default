@@ -11,9 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.linkproject.ai.dto.LlmUsage;
 import com.linkproject.ai.entity.AiFeature;
-import com.linkproject.ai.entity.AiRateLimit;
 import com.linkproject.ai.entity.AiUsageLog;
 import com.linkproject.ai.exception.AiErrorCode;
+import com.linkproject.ai.policy.AiRateLimit;
 import com.linkproject.ai.repository.AiUsageLogRepository;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.global.error.CommonErrorCode;

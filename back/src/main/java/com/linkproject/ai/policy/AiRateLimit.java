@@ -1,8 +1,10 @@
-package com.linkproject.ai.entity;
+package com.linkproject.ai.policy;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+
+import com.linkproject.ai.entity.AiFeature;
 
 /**
  * 기능별 AI 호출 한도 (기능 명세 D-23). 회원 기준이며 넘으면 429 AI_RATE_LIMITED.

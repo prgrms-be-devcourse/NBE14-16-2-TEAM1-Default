@@ -41,7 +41,7 @@ public class AiChatService {
 	/**
 	 * 회원 요청으로 LLM을 부른다.
 	 *
-	 * @param memberId 요청한 회원. null이면 IllegalArgumentException
+	 * @param memberId 요청한 회원. null이면 401 UNAUTHORIZED (BusinessException)
 	 */
 	public LlmResponse chat(Long memberId, AiFeature feature, List<LlmMessage> messages, List<LlmTool> tools) {
 		AiUsageService.requireMember(memberId);
