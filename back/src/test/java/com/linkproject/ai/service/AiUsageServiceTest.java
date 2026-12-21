@@ -13,6 +13,8 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,6 +27,7 @@ import com.linkproject.ai.entity.AiUsageLog;
 import com.linkproject.ai.exception.AiErrorCode;
 import com.linkproject.ai.repository.AiUsageLogRepository;
 import com.linkproject.global.error.BusinessException;
+import com.linkproject.global.error.CommonErrorCode;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.repository.MemberRepository;
 
@@ -169,10 +172,19 @@ class AiUsageServiceTest {
 	}
 
 	@Test
-	void 회원_요청에_memberId가_없으면_한도를_건너뛰지_않고_바로_막는다() {
-		assertThatThrownBy(() -> aiUsageService.checkLimit(null, AiFeature.AGENT))
-				.isInstanceOf(IllegalArgumentException.class);
-		assertThatThrownBy(() -> aiChatService.chat(null, AiFeature.REFRESH, List.of(LlmMessage.user("요약"))))
+	void 비회원_요청은_LLM을_부르기_전에_401이다() {
+		assertUnauthorized(() -> aiUsageService.checkLimit(null, AiFeature.AGENT));
+		assertUnauthorized(() -> aiChatService.chat(null, AiFeature.AGENT, List.of(LlmMessage.user("링크 찾아 줘"))));
+		assertUnauthorized(() -> aiChatService.chat(null, AiFeature.REFRESH, List.of(LlmMessage.user("요약"))));
+
+		// LLM을 불렀다면 사용량이 기록됐을 것이다
+		assertThat(aiUsageLogRepository.count()).isZero();
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = AiFeature.class, names = {"AGENT", "REFRESH", "ENRICH"})
+	void 회원_없는_호출은_브리핑만_허용한다(AiFeature feature) {
+		assertThatThrownBy(() -> aiChatService.chatWithoutMember(feature, List.of(LlmMessage.user("실행"))))
 				.isInstanceOf(IllegalArgumentException.class);
 		assertThat(aiUsageLogRepository.count()).isZero();
 	}
@@ -219,6 +231,13 @@ class AiUsageServiceTest {
 		for (int i = 0; i < count; i++) {
 			saveLog(memberId, feature, createdAt);
 		}
+	}
+
+	private static void assertUnauthorized(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+		assertThatThrownBy(call)
+				.isInstanceOf(BusinessException.class)
+				.extracting(exception -> ((BusinessException)exception).getErrorCode())
+				.isEqualTo(CommonErrorCode.UNAUTHORIZED);
 	}
 
 	private static void assertRateLimited(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {

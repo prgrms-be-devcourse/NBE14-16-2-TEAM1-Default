@@ -16,6 +16,7 @@ import com.linkproject.ai.entity.AiUsageLog;
 import com.linkproject.ai.exception.AiErrorCode;
 import com.linkproject.ai.repository.AiUsageLogRepository;
 import com.linkproject.global.error.BusinessException;
+import com.linkproject.global.error.CommonErrorCode;
 
 /**
  * AI 사용량 기록과 호출 한도 (F-BASE-03, D-23).
@@ -49,7 +50,7 @@ public class AiUsageService {
 
 	/**
 	 * 회원이 그 기능의 한도를 다 썼으면 429 AI_RATE_LIMITED. 한도가 없는 기능은 통과.
-	 * 한도는 회원 요청에만 걸므로 memberId가 null이면 IllegalArgumentException (로그인 정보를 빠뜨려 한도가 꺼지는 것을 막는다).
+	 * 한도는 회원 요청에만 걸므로 memberId가 null이면 401 UNAUTHORIZED (비회원 요청이 한도 없이 LLM을 부르지 못하게 한다).
 	 */
 	public void checkLimit(Long memberId, AiFeature feature) {
 		requireMember(memberId);
@@ -71,9 +72,13 @@ public class AiUsageService {
 		aiUsageLogRepository.save(AiUsageLog.of(memberId, feature, usage, now()));
 	}
 
+	/**
+	 * 로그인한 회원의 요청인지 확인한다. 로그인 필터(#12)가 먼저 막지만, 필터가 없거나 컨트롤러가 회원 정보를 빠뜨려도
+	 * 비회원 요청은 LLM을 부르기 전에 "로그인이 필요합니다."(401)로 끝난다.
+	 */
 	static void requireMember(Long memberId) {
 		if (memberId == null) {
-			throw new IllegalArgumentException("회원 요청에는 memberId가 필요합니다. 회원 없는 호출은 chatWithoutMember를 쓴다.");
+			throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
 		}
 	}
 
