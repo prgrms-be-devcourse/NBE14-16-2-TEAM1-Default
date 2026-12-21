@@ -1,5 +1,6 @@
 package com.linkproject.global.error;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
@@ -15,10 +16,13 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
@@ -121,10 +125,21 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	void 응답할_수_없는_형식을_요청하면_본문_없이_406이다() throws Exception {
+	@ExtendWith(OutputCaptureExtension.class)
+	void 응답할_수_없는_형식을_요청하면_에러_로그_없이_406이다(CapturedOutput output) throws Exception {
 		mockMvc.perform(get("/test/errors/param").param("size", "1").accept(MediaType.APPLICATION_XML))
 			.andExpect(status().isNotAcceptable())
 			.andExpect(content().string(""));
+
+		assertThat(output).doesNotContain("처리하지 못한 예외", "Failure in @ExceptionHandler");
+	}
+
+	@Test
+	void 에러_응답은_Accept_헤더와_관계없이_JSON이다() throws Exception {
+		mockMvc.perform(get("/test/errors/business").accept(MediaType.APPLICATION_XML))
+			.andExpect(status().isNotFound())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+			.andExpect(jsonPath("$.code").value(40430));
 	}
 
 	@Test

@@ -3,6 +3,7 @@ package com.linkproject.global.error;
 import java.util.List;
 
 import org.springframework.boot.webmvc.error.ErrorController;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,7 +28,9 @@ public class ApiErrorController implements ErrorController {
 				(Throwable)request.getAttribute(RequestDispatcher.ERROR_EXCEPTION));
 		}
 		Object content = errorCode == CommonErrorCode.INVALID_INPUT ? new FieldErrorsContent(List.of()) : null;
-		return ResponseEntity.status(errorCode.getHttpStatus()).body(ApiResponse.fail(errorCode, content));
+		return ResponseEntity.status(errorCode.getHttpStatus())
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(ApiResponse.fail(errorCode, content));
 	}
 
 	static ErrorCode toErrorCode(Object statusCode) {

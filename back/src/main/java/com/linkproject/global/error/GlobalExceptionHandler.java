@@ -7,6 +7,7 @@ import java.util.List;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -147,7 +148,9 @@ public class GlobalExceptionHandler {
 	}
 
 	private static ResponseEntity<ApiResponse<Object>> respond(ErrorCode errorCode, Object content) {
-		return ResponseEntity.status(errorCode.getHttpStatus()).body(ApiResponse.fail(errorCode, content));
+		return ResponseEntity.status(errorCode.getHttpStatus())
+			.contentType(MediaType.APPLICATION_JSON)
+			.body(ApiResponse.fail(errorCode, content));
 	}
 
 	private static FieldErrorItem toItem(MessageSourceResolvable error, String defaultField) {
