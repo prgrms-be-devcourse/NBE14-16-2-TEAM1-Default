@@ -10,6 +10,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
+import jakarta.servlet.DispatcherType;
+
 /**
  * Spring Security 기본 설정.
  *
@@ -41,6 +43,7 @@ public class SecurityConfig {
 				// H2 콘솔은 화면을 iframe으로 그리므로 같은 출처의 frame을 허용한다
 				.headers(headers -> headers.frameOptions(frameOptions -> frameOptions.sameOrigin()))
 				.authorizeHttpRequests(auth -> auth
+						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(PUBLIC_PATHS).permitAll()
 						// TODO(#12): JWT 인증 필터를 추가하면 anyRequest().authenticated()로 바꾼다
 						.anyRequest().permitAll());
