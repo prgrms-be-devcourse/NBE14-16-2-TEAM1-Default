@@ -29,7 +29,13 @@ import com.sun.net.httpserver.HttpServer;
  */
 class PageFetcherTest {
 
-	private static final Duration TIMEOUT = Duration.ofMillis(500);
+	/**
+	 * 대부분의 테스트에 쓰는 넉넉한 제한. 클래스에서 처음 실행되는 테스트는 HttpClient·Jsoup 준비 시간까지 포함되므로,
+	 * 느린 CI에서도 시간 초과로 결과가 바뀌지 않게 한다.
+	 */
+	private static final Duration TIMEOUT = Duration.ofSeconds(3);
+	/** 시간 초과를 확인하는 테스트 전용. /slow는 2초 뒤에 답하므로 반드시 넘는다. */
+	private static final Duration SHORT_TIMEOUT = Duration.ofMillis(500);
 	private static final int MAX_BODY_BYTES = 1024;
 	private static final int MAX_REDIRECTS = 3;
 	private static final int MAX_TEXT_LENGTH = 20;
@@ -165,7 +171,10 @@ class PageFetcherTest {
 
 	@Test
 	void 응답이_늦으면_시간_초과다() {
-		assertThat(fetcher.fetch(baseUrl + "/slow").failure()).isEqualTo(PageFetchFailure.TIMEOUT);
+		PageFetcher shortTimeoutFetcher = new PageFetcher(
+				loopbackAllowedChecker, SHORT_TIMEOUT, MAX_BODY_BYTES, MAX_REDIRECTS, MAX_TEXT_LENGTH);
+
+		assertThat(shortTimeoutFetcher.fetch(baseUrl + "/slow").failure()).isEqualTo(PageFetchFailure.TIMEOUT);
 	}
 
 	@Test
