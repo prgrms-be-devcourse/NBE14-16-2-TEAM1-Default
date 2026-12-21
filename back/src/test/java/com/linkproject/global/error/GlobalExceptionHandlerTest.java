@@ -112,8 +112,8 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {"{\"url\": ", "", "   "})
-	void 본문의_JSON_문법이_깨졌거나_비어_있으면_40003이다(String body) throws Exception {
+	@ValueSource(strings = {"{\"url\": ", "", "   ", "[]"})
+	void 본문을_객체로_읽을_수_없으면_40003이다(String body) throws Exception {
 		expectFail(postJson(body), 400, 40003, "요청 본문을 읽을 수 없습니다.");
 	}
 
