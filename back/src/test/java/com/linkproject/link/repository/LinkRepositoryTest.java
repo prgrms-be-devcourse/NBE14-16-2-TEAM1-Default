@@ -165,6 +165,21 @@ class LinkRepositoryTest {
 			.executeUpdate();
 	}
 
+	@Test
+	void 내_링크는_ID와_회원으로_조회된다() {
+		Link saved = linkRepository.saveAndFlush(link(collection, "https://spring.io/blog", "Spring Blog"));
+
+		assertThat(linkRepository.findByIdAndMemberId(saved.getId(), member.getId())).contains(saved);
+	}
+
+	@Test
+	void 다른_회원의_링크는_조회되지_않는다() {
+		Link saved = linkRepository.saveAndFlush(link(collection, "https://spring.io/blog", "Spring Blog"));
+		Member other = memberRepository.save(Member.create("other2@test.com", "{bcrypt}hashed", "남"));
+
+		assertThat(linkRepository.findByIdAndMemberId(saved.getId(), other.getId())).isEmpty();
+	}
+
 	private Link link(Collection target, String url, String title) {
 		return Link.create(member, target, url, UrlNormalizer.hash(url), title, null, LinkSource.MANUAL);
 	}
