@@ -87,7 +87,8 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	public ResponseEntity<ApiResponse<Object>> handleNotReadable(HttpMessageNotReadableException exception) {
-		if (hasCause(exception, MismatchedInputException.class)) {
+		MismatchedInputException mismatch = findCause(exception, MismatchedInputException.class);
+		if (mismatch != null && !mismatch.getPath().isEmpty()) {
 			return respond(CommonErrorCode.INVALID_TYPE, null);
 		}
 		return respond(CommonErrorCode.INVALID_JSON, null);
@@ -167,12 +168,12 @@ public class GlobalExceptionHandler {
 		return path;
 	}
 
-	private static boolean hasCause(Throwable throwable, Class<? extends Throwable> type) {
+	private static <T extends Throwable> T findCause(Throwable throwable, Class<T> type) {
 		for (Throwable cause = throwable.getCause(); cause != null; cause = cause.getCause()) {
 			if (type.isInstance(cause)) {
-				return true;
+				return type.cast(cause);
 			}
 		}
-		return false;
+		return null;
 	}
 }

@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -103,9 +105,10 @@ class GlobalExceptionHandlerTest {
 			"요청 값의 타입이 올바르지 않습니다.");
 	}
 
-	@Test
-	void 본문의_JSON_문법이_깨지면_40003이다() throws Exception {
-		expectFail(postJson("{\"url\": "), 400, 40003, "요청 본문을 읽을 수 없습니다.");
+	@ParameterizedTest
+	@ValueSource(strings = {"{\"url\": ", "", "   "})
+	void 본문의_JSON_문법이_깨졌거나_비어_있으면_40003이다(String body) throws Exception {
+		expectFail(postJson(body), 400, 40003, "요청 본문을 읽을 수 없습니다.");
 	}
 
 	@Test
