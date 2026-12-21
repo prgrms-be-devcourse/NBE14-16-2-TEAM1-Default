@@ -56,6 +56,8 @@ class PageFetcherTest {
 						+ "<body><h1>Spring</h1>  <p>본문   내용입니다. 앞부분만 가져옵니다.</p></body></html>"));
 		server.createContext("/no-title", exchange -> html(exchange, 200, "<html><body>제목 없음</body></html>"));
 		server.createContext("/redirect", exchange -> redirect(exchange, "/page"));
+		server.createContext("/to-raw", exchange -> redirect(exchange, "/page?q=a b|c"));
+		server.createContext("/to-ipv6-loopback", exchange -> redirect(exchange, "http://[::127.0.0.1]/admin"));
 		server.createContext("/to-internal", exchange -> redirect(exchange, "http://internal.test/admin"));
 		server.createContext("/to-ftp", exchange -> redirect(exchange, "ftp://8.8.8.8/file"));
 		server.createContext("/loop", exchange -> redirect(exchange, "/loop"));
@@ -112,6 +114,25 @@ class PageFetcherTest {
 
 		assertThat(result.isSuccess()).isTrue();
 		assertThat(result.title()).isEqualTo("스프링 가이드");
+	}
+
+	@Test
+	void 인코딩_안_된_공백_파이프_한글이_있어도_가져온다() {
+		PageFetchResult result = fetcher.fetch(baseUrl + "/page?q=검색 a|b");
+
+		assertThat(result.isSuccess()).isTrue();
+		assertThat(result.title()).isEqualTo("스프링 가이드");
+	}
+
+	@Test
+	void 리다이렉트_주소에_인코딩_안_된_문자가_있어도_따라간다() {
+		assertThat(fetcher.fetch(baseUrl + "/to-raw").failure()).isNull();
+	}
+
+	@Test
+	void 리다이렉트로_IPv6에_담긴_내부_주소에_가면_차단한다() {
+		assertThat(fetcher.fetch(baseUrl + "/to-ipv6-loopback").failure())
+				.isEqualTo(PageFetchFailure.BLOCKED_ADDRESS);
 	}
 
 	@Test

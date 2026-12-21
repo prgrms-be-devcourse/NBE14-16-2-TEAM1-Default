@@ -63,60 +63,92 @@ public class PageFetcher {
 		if (url == null || url.isBlank()) {
 			return failure(url, PageFetchFailure.INVALID_URL, null);
 		}
+		URI uri;
 		try {
-			return fetchFollowingRedirects(new URI(url.strip()));
+			uri = RequestUri.parse(url);
 		} catch (URISyntaxException | IllegalArgumentException exception) {
 			return failure(url, PageFetchFailure.INVALID_URL, exception);
-		} catch (SocketTimeoutException | HttpTimeoutException exception) {
-			// Jsoup 1.24는 Java HttpClient를 써서 HttpTimeoutException, 예전 방식은 SocketTimeoutException
-			return failure(url, PageFetchFailure.TIMEOUT, exception);
-		} catch (UnknownHostException exception) {
-			return failure(url, PageFetchFailure.UNKNOWN_HOST, exception);
-		} catch (UnsupportedMimeTypeException exception) {
-			return failure(url, PageFetchFailure.UNSUPPORTED_CONTENT, exception);
-		} catch (IOException | RuntimeException exception) {
+		}
+		try {
+			return fetchFollowingRedirects(uri);
+		} catch (RuntimeException exception) {
+			// 예상하지 못한 오류도 링크 저장으로 번지지 않게 결과로 바꾼다
 			return failure(url, PageFetchFailure.NETWORK_ERROR, exception);
 		}
 	}
 
-	private PageFetchResult fetchFollowingRedirects(URI uri) throws IOException, URISyntaxException {
+	/** 실패 로그에는 처음 주소가 아니라 실제로 막히거나 실패한 주소(current)를 남긴다. */
+	private PageFetchResult fetchFollowingRedirects(URI uri) {
 		long deadline = System.nanoTime() + timeout.toNanos();
 		URI current = uri;
 		for (int redirects = 0; ; redirects++) {
-			Optional<PageFetchFailure> unsafe = urlSafetyChecker.check(current);
+			Optional<PageFetchFailure> unsafe = urlSafetyChecker.check(current, remaining(deadline));
 			if (unsafe.isPresent()) {
-				return failure(uri.toString(), unsafe.get(), null);
+				return failure(current, unsafe.get(), null);
 			}
-			long remainingMillis = Duration.ofNanos(deadline - System.nanoTime()).toMillis();
-			if (remainingMillis <= 0) {
-				return failure(uri.toString(), PageFetchFailure.TIMEOUT, null);
+			Duration remaining = remaining(deadline);
+			if (remaining.isZero()) {
+				return failure(current, PageFetchFailure.TIMEOUT, null);
 			}
 
-			Connection.Response response = Jsoup.connect(current.toString())
-					.userAgent(USER_AGENT)
-					.timeout((int)remainingMillis)
-					.maxBodySize(maxBodyBytes)
-					.followRedirects(false)
-					.ignoreHttpErrors(true)
-					.execute();
+			Connection.Response response;
+			try {
+				response = Jsoup.connect(current.toASCIIString())
+						.userAgent(USER_AGENT)
+						.timeout((int)remaining.toMillis())
+						.maxBodySize(maxBodyBytes)
+						.followRedirects(false)
+						.ignoreHttpErrors(true)
+						.execute();
+			} catch (IOException exception) {
+				return failure(current, toFailure(exception), exception);
+			}
 
 			int status = response.statusCode();
 			if (isRedirect(status)) {
 				String location = response.header("Location");
 				if (location == null || location.isBlank()) {
-					return failure(uri.toString(), PageFetchFailure.HTTP_ERROR, null);
+					return failure(current, PageFetchFailure.HTTP_ERROR, null);
 				}
 				if (redirects >= maxRedirects) {
-					return failure(uri.toString(), PageFetchFailure.TOO_MANY_REDIRECTS, null);
+					return failure(current, PageFetchFailure.TOO_MANY_REDIRECTS, null);
 				}
-				current = current.resolve(new URI(location.strip()));
+				try {
+					current = current.resolve(RequestUri.parse(location));
+				} catch (URISyntaxException | IllegalArgumentException exception) {
+					return failure(location, PageFetchFailure.INVALID_URL, exception);
+				}
 				continue;
 			}
 			if (status < 200 || status >= 300) {
-				return failure(uri.toString(), PageFetchFailure.HTTP_ERROR, null);
+				return failure(current, PageFetchFailure.HTTP_ERROR, null);
 			}
-			return toResult(response.parse());
+			try {
+				return toResult(response.parse());
+			} catch (IOException exception) {
+				return failure(current, toFailure(exception), exception);
+			}
 		}
+	}
+
+	/** 남은 시간. 다 쓰면 0. DNS 조회와 요청이 같은 마감 시각을 나눠 쓴다. */
+	private static Duration remaining(long deadline) {
+		long nanos = deadline - System.nanoTime();
+		return nanos <= 0 ? Duration.ZERO : Duration.ofMillis(Math.max(Duration.ofNanos(nanos).toMillis(), 1));
+	}
+
+	private static PageFetchFailure toFailure(IOException exception) {
+		// Jsoup 1.24는 Java HttpClient를 써서 HttpTimeoutException, 예전 방식은 SocketTimeoutException
+		if (exception instanceof SocketTimeoutException || exception instanceof HttpTimeoutException) {
+			return PageFetchFailure.TIMEOUT;
+		}
+		if (exception instanceof UnknownHostException) {
+			return PageFetchFailure.UNKNOWN_HOST;
+		}
+		if (exception instanceof UnsupportedMimeTypeException) {
+			return PageFetchFailure.UNSUPPORTED_CONTENT;
+		}
+		return PageFetchFailure.NETWORK_ERROR;
 	}
 
 	private PageFetchResult toResult(Document document) {
@@ -129,6 +161,10 @@ public class PageFetcher {
 
 	private static boolean isRedirect(int status) {
 		return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+	}
+
+	private static PageFetchResult failure(URI url, PageFetchFailure failure, Exception cause) {
+		return failure(url.toString(), failure, cause);
 	}
 
 	private static PageFetchResult failure(String url, PageFetchFailure failure, Exception cause) {

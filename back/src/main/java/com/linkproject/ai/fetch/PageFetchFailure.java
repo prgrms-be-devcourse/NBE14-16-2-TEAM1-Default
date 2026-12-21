@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum PageFetchFailure {
 
-	INVALID_URL("http 또는 https 주소가 아닙니다."),
+	INVALID_URL("올바른 http·https 주소가 아닙니다."),
 	BLOCKED_ADDRESS("내부망 주소라 가져올 수 없습니다."),
 	UNKNOWN_HOST("주소를 찾을 수 없습니다."),
 	TIMEOUT("응답 시간이 초과되었습니다."),
