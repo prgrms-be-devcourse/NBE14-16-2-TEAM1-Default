@@ -49,4 +49,42 @@ class SpringDocConfigTest {
 			.andExpect(jsonPath("$.paths['/api/auth/signup'].post.security").doesNotExist())
 			.andExpect(jsonPath("$.paths['/api/auth/login'].post.security").doesNotExist());
 	}
+
+	@Test
+	void 토큰이_필요한_API에는_401과_403_응답이_붙는다() throws Exception {
+		String responses = "$.paths['/api/links/{linkId}'].get.responses";
+
+		apiDocs()
+			.andExpect(jsonPath(responses + "['401'].$ref").value("#/components/responses/Unauthorized"))
+			.andExpect(jsonPath(responses + "['403'].$ref").value("#/components/responses/Suspended"))
+			// 요청 본문이 없는 API에는 400을 붙이지 않는다
+			.andExpect(jsonPath(responses + "['400']").doesNotExist());
+	}
+
+	@Test
+	void 요청_본문이_있는_API에는_400_응답이_붙는다() throws Exception {
+		apiDocs().andExpect(jsonPath("$.paths['/api/links'].post.responses['400'].$ref")
+			.value("#/components/responses/InvalidInput"));
+	}
+
+	@Test
+	void Controller에_직접_적은_응답은_바꾸지_않는다() throws Exception {
+		String responses = "$.paths['/api/auth/login'].post.responses";
+
+		apiDocs()
+			.andExpect(jsonPath(responses + "['401'].description").value("이메일 또는 비밀번호가 틀림"))
+			.andExpect(jsonPath(responses + "['400'].description").value("이메일이나 비밀번호가 비어 있음"))
+			.andExpect(jsonPath("$.paths['/api/auth/signup'].post.responses['401']").doesNotExist());
+	}
+
+	@Test
+	void 공통_에러_예시는_실제_응답과_같은_형식이다() throws Exception {
+		String unauthorized = "$.components.responses.Unauthorized.content['application/json'].examples";
+
+		apiDocs()
+			.andExpect(jsonPath(unauthorized + "[*].value.code").value(Matchers.contains(40100, 40101, 40102)))
+			.andExpect(jsonPath(unauthorized + "['40100 로그인이 필요합니다.'].value").value(Matchers.hasKey("content")))
+			.andExpect(jsonPath("$.components.responses.InvalidInput.content['application/json']"
+				+ ".examples[*].value.content.fieldErrors[0].reason").exists());
+	}
 }

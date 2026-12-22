@@ -21,7 +21,7 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.tags.Tag;
 
 /**
- * Swagger(springdoc) 설정. 문서 정보, 태그 순서, Bearer 인증을 정한다.
+ * Swagger(springdoc) 설정. 문서 정보, 태그 순서, Bearer 인증, 공통 에러 응답을 정한다.
  */
 @Configuration
 public class SpringDocConfig {
@@ -69,15 +69,24 @@ public class SpringDocConfig {
 		return openApi -> openApi.setTags(TAGS);
 	}
 
-	/** 토큰이 필요한 API에만 자물쇠를 표시하고, Authorize에 넣은 토큰을 보내게 한다. */
+	/**
+	 * 토큰이 필요한 API에만 자물쇠를 표시하고, Authorize에 넣은 토큰을 보내게 한다.
+	 * 여러 API가 똑같이 돌려주는 에러 응답({@link CommonErrorResponses})도 함께 붙인다.
+	 */
 	@Bean
-	public OpenApiCustomizer bearerAuthCustomizer() {
-		return openApi -> openApi.getPaths().forEach((path, pathItem) -> {
-			if (!isPublic(path)) {
-				pathItem.readOperations().forEach(operation ->
-					operation.setSecurity(List.of(new SecurityRequirement().addList(BEARER_AUTH))));
-			}
-		});
+	public OpenApiCustomizer apiCommonCustomizer() {
+		return openApi -> {
+			CommonErrorResponses.register(openApi.getComponents());
+			openApi.getPaths().forEach((path, pathItem) -> {
+				boolean tokenRequired = !isPublic(path);
+				pathItem.readOperations().forEach(operation -> {
+					if (tokenRequired) {
+						operation.setSecurity(List.of(new SecurityRequirement().addList(BEARER_AUTH)));
+					}
+					CommonErrorResponses.addTo(operation, tokenRequired);
+				});
+			});
+		};
 	}
 
 	private static boolean isPublic(String path) {
