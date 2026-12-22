@@ -127,7 +127,7 @@ throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL, Map.of("conflicts"
 
 **엔티티** — created_at·updated_at이 있으면 `BaseTimeEntity`, created_at만 있으면 `BaseCreatedTimeEntity`를 상속한다.
 
-**로그인 사용자** — Controller 파라미터에 `@LoginMember AuthMember`를 붙이면 로그인한 회원의 ID·역할을 받는다. 권한 확인은 Service에서 memberId로 한다.
+**로그인 회원** — Controller 파라미터에 `@LoginMember AuthMember`를 붙이면 로그인 회원의 ID와 역할을 받는다. 권한 확인은 Service에서 memberId로 한다.
 
 ```java
 @GetMapping("/api/links/{linkId}")
@@ -168,15 +168,7 @@ Authorization: Bearer eyJ...
 - Refresh Token은 한 번만 쓸 수 있다. 같은 토큰으로 동시에 두 번 부르면 탈취로 보고 로그아웃시키므로, 프론트는 **재발급 요청을 하나만 보내고** 나머지 요청은 그 결과를 기다리게 한다. 여러 탭을 여는 경우도 같다.
 - 로그인은 기기(브라우저)마다 따로 유지된다.
 - 회원의 모든 기기를 로그아웃시킬 때는 `RefreshTokenService.deleteAll(memberId)`를 쓴다.
-
-- 테스트에서는 토큰 대신 인증 정보를 직접 넣는다. `@LoginMember`를 쓰지 않는 테스트는 클래스에 `@WithMockUser`만 붙여도 된다.
-
-```java
-AuthMember member = new AuthMember(1L, Role.USER);
-var auth = UsernamePasswordAuthenticationToken.authenticated(member, null, member.authorities());
-mockMvc.perform(get("/api/links/1").with(authentication(auth)));
-```
-
+- 로그인 회원이 필요한 API를 테스트하는 방법은 [테스트 작성법](#테스트-작성법)을 본다.
 - 비밀번호는 `PasswordEncoder`(BCrypt) 빈으로 해시한다.
 
 **Swagger** — http://localhost:8080/swagger-ui.html
@@ -194,6 +186,73 @@ API를 만들 때 자물쇠와 아래 응답은 자동으로 붙으므로 Contro
 | 401 (40100·40101·40102), 403 (40315) | `PUBLIC_PATHS`에 없는 API |
 
 직접 적는 것은 `@Tag`, `@Operation(summary)`, 도메인 에러(404·409 등)의 예시다. `@Tag` 이름은 Auth, Member, Collection, Link, Reminder, Todo, Agent, Briefing, Admin 중에서 쓴다. (`SpringDocConfig`)
+
+## 테스트 작성법
+
+테스트 공통 도구는 `back/src/test/java/com/linkproject/global/support`에 있다.
+
+**Repository 테스트** — `@RepositoryTest`를 붙인다. `@DataJpaTest`에 JPA Auditing 설정을 더한 것이라 created_at이 채워진다.
+
+```java
+@RepositoryTest
+class MemberRepositoryTest {
+
+    @Autowired
+    private MemberRepository memberRepository;
+
+    @Test
+    void 저장하면_created_at이_채워진다() {
+        Member member = memberRepository.save(Member.create("user@example.com", "encoded", "링크왕"));
+
+        assertThat(member.getCreatedAt()).isNotNull();
+    }
+}
+```
+
+**Controller 테스트** — `TestMembers`로 회원과 기본 서랍을 만들고, 요청에 `loginAs(회원)`을 붙인다. 진짜 토큰을 `Authorization` 헤더에 넣으므로 JWT 인증 필터를 그대로 거친다. `TestMembers`는 `@SpringBootTest`에서 주입받는다.
+
+```java
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class LinkControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private TestMembers testMembers;
+
+    @Autowired
+    private LinkService linkService;
+
+    @Test
+    void 내_링크_상세를_조회한다() throws Exception {
+        Member me = testMembers.create(); // 닉네임을 정하려면 create("지민")
+        Long linkId = linkService.create(me.getId(),
+            new LinkCreateRequest("https://spring.io/blog", null, null, null)).linkId();
+
+        mockMvc.perform(get("/api/links/{linkId}", linkId).with(testMembers.loginAs(me)))
+            .andExpect(status().isOk());
+    }
+}
+```
+
+**남의 데이터는 404** — 회원을 두 명 만들고 다른 회원으로 로그인한다.
+
+```java
+Member me = testMembers.create();
+Member other = testMembers.create();
+Long linkId = linkService.create(me.getId(),
+    new LinkCreateRequest("https://spring.io/blog", null, null, null)).linkId();
+
+mockMvc.perform(get("/api/links/{linkId}", linkId).with(testMembers.loginAs(other)))
+    .andExpect(status().isNotFound())
+    .andExpect(jsonPath("$.code").value(40430));
+```
+
+- `@LoginMember`를 쓰지 않는 테스트는 클래스에 `@WithMockUser`만 붙여도 된다.
+- ADMIN 회원과 정지 회원은 아직 만들 수 없고 #50, #51에서 추가한다.
 
 ## 브랜치·협업 규칙
 

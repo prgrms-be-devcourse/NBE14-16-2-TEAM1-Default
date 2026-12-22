@@ -29,6 +29,15 @@ class FakeLlmClientTest {
 	}
 
 	@Test
+	void 시스템_메시지에_JSON_예시가_있으면_그_예시로_답한다() {
+		LlmResponse response = llmClient.chat(List.of(
+				LlmMessage.system("아래 형식의 JSON 하나만 답한다.\n  {\"title\": \"제목\"}  \n- title: 제목"),
+				LlmMessage.user("요약해 줘")));
+
+		assertThat(response.content()).isEqualTo("{\"title\": \"제목\"}");
+	}
+
+	@Test
 	void Tool을_넘겨도_호출하지_않는다() {
 		LlmTool searchLinks = new LlmTool("searchLinks", "저장한 링크를 검색한다.", "{\"type\":\"object\"}");
 

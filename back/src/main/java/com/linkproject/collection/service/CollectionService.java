@@ -48,7 +48,7 @@ public class CollectionService {
 	 *
 	 * <p>미분류를 포함한 내 서랍 중 같은 이름이 있으면 409 DUPLICATE_COLLECTION_NAME.
 	 * 동시에 같은 이름으로 두 번 요청해 미리 확인을 지나쳐도, DB 유니크 제약(회원·이름)에 걸리면 같은 409로 바꾼다.
- * 다른 제약 위반은 이름 중복이 아니므로 바꾸지 않고 그대로 던진다.
+	 * 다른 제약 위반은 이름 중복이 아니므로 바꾸지 않고 그대로 던진다.
 	 * 회원은 기본 서랍에서 꺼내 쓴다 (회원 Repository를 직접 쓰지 않기 위해서, 기본 서랍은 가입 때 반드시 생긴다).
 	 */
 	@Transactional
@@ -101,5 +101,10 @@ public class CollectionService {
 	public Collection getMyCollection(Long memberId, Long collectionId) {
 		return collectionRepository.findByIdAndMemberId(collectionId, memberId)
 				.orElseThrow(() -> new BusinessException(CollectionErrorCode.COLLECTION_NOT_FOUND));
+	}
+
+	/** 내 서랍 이름 전체. 자동 보강(#38)이 추천 서랍 후보로 LLM에 넘긴다. */
+	public List<String> getMyCollectionNames(Long memberId) {
+		return collectionRepository.findNamesByMemberId(memberId);
 	}
 }

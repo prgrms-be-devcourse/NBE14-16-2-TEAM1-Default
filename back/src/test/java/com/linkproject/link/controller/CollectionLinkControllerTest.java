@@ -1,6 +1,5 @@
 package com.linkproject.link.controller;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -10,18 +9,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.linkproject.collection.entity.Collection;
-import com.linkproject.collection.repository.CollectionRepository;
-import com.linkproject.global.security.AuthMember;
+import com.linkproject.collection.service.CollectionService;
+import com.linkproject.global.support.TestMembers;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.service.LinkService;
 import com.linkproject.member.entity.Member;
-import com.linkproject.member.entity.Role;
-import com.linkproject.member.repository.MemberRepository;
 
 /** 이슈 #16: GET /api/collections/{id}/links의 파라미터 전달과 PageResponse 응답 형식. */
 @SpringBootTest
@@ -36,28 +33,27 @@ class CollectionLinkControllerTest {
 	private LinkService linkService;
 
 	@Autowired
-	private MemberRepository memberRepository;
+	private TestMembers testMembers;
 
 	@Autowired
-	private CollectionRepository collectionRepository;
+	private CollectionService collectionService;
 
 	private Collection collection;
-	private UsernamePasswordAuthenticationToken login;
+	private RequestPostProcessor login;
 
 	@BeforeEach
 	void setUp() {
-		Member me = memberRepository.save(Member.create("me@test.com", "{bcrypt}hash", "민지"));
-		collection = collectionRepository.save(Collection.createDefault(me));
+		Member me = testMembers.create();
+		collection = collectionService.getDefaultCollection(me.getId());
 		linkService.create(me.getId(), new LinkCreateRequest("https://b.com", "B", "메모", null));
 		linkService.create(me.getId(), new LinkCreateRequest("https://a.com", "A", null, null));
 
-		AuthMember authMember = new AuthMember(me.getId(), Role.USER);
-		login = UsernamePasswordAuthenticationToken.authenticated(authMember, null, authMember.authorities());
+		login = testMembers.loginAs(me);
 	}
 
 	@Test
 	void 서랍의_링크_목록을_페이지_형식으로_돌려준다() throws Exception {
-		mockMvc.perform(get("/api/collections/{id}/links", collection.getId()).with(authentication(login)))
+		mockMvc.perform(get("/api/collections/{id}/links", collection.getId()).with(login))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.code").value(200))
 			.andExpect(jsonPath("$.content.items.length()").value(2))
@@ -72,7 +68,7 @@ class CollectionLinkControllerTest {
 
 	@Test
 	void 정렬과_페이지_크기를_파라미터로_받는다() throws Exception {
-		mockMvc.perform(get("/api/collections/{id}/links", collection.getId()).with(authentication(login))
+		mockMvc.perform(get("/api/collections/{id}/links", collection.getId()).with(login)
 				.param("sort", "title,asc")
 				.param("size", "1"))
 			.andExpect(status().isOk())
@@ -84,7 +80,7 @@ class CollectionLinkControllerTest {
 
 	@Test
 	void 읽음_필터를_파라미터로_받는다() throws Exception {
-		mockMvc.perform(get("/api/collections/{id}/links", collection.getId()).with(authentication(login))
+		mockMvc.perform(get("/api/collections/{id}/links", collection.getId()).with(login)
 				.param("read", "true"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.content.items.length()").value(0))
@@ -94,7 +90,7 @@ class CollectionLinkControllerTest {
 	@Test
 	void 허용하지_않은_정렬이면_400과_fieldErrors를_돌려준다() throws Exception {
 		mockMvc.perform(get("/api/collections/{collectionId}/links", collection.getId())
-				.with(authentication(login))
+				.with(login)
 				.param("sort", "url,desc"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value(40000))

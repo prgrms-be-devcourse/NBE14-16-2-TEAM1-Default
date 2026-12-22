@@ -2,8 +2,13 @@ package com.linkproject.link.service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -21,8 +26,10 @@ import com.linkproject.global.response.PageResponse;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkDetailResponse;
 import com.linkproject.link.dto.LinkSummary;
+import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.entity.Link;
 import com.linkproject.link.entity.LinkSource;
+import com.linkproject.link.event.LinkEnrichRequestedEvent;
 import com.linkproject.link.exception.LinkErrorCode;
 import com.linkproject.link.repository.LinkRepository;
 import com.linkproject.link.util.UrlNormalizer;
@@ -43,6 +50,7 @@ public class LinkService {
 
 	private final LinkRepository linkRepository;
 	private final CollectionService collectionService;
+	private final ApplicationEventPublisher eventPublisher;
 
 	/** 링크 추가 (LINK-01). 서랍을 고르지 않으면 미분류 서랍에 저장한다. */
 	@Transactional
@@ -58,7 +66,14 @@ public class LinkService {
 
 		Link link = Link.create(collection.getMember(), collection, request.url(), urlHash,
 			request.title(), request.memo(), LinkSource.MANUAL);
-		return LinkDetailResponse.from(linkRepository.save(link), LocalDate.now());
+		Link saved;
+		try {
+			saved = linkRepository.saveAndFlush(link);
+		} catch (DataIntegrityViolationException exception) {
+			throw translateDuplicateUrl(exception);
+		}
+		eventPublisher.publishEvent(new LinkEnrichRequestedEvent(saved.getId(), memberId));
+		return LinkDetailResponse.from(saved, LocalDate.now());
 	}
 
 	/** 서랍의 링크 목록 (LINK-02). 남의 서랍이면 40420, 허용하지 않은 정렬이면 40000. */
@@ -74,9 +89,61 @@ public class LinkService {
 
 	/** 링크 상세 (LINK-03). 없거나 남의 링크면 40430. 상세를 볼 때 읽음 처리(D-18)는 이 메서드에 넣는다. */
 	public LinkDetailResponse getLink(Long memberId, Long linkId) {
-		Link link = linkRepository.findByIdAndMemberId(linkId, memberId)
-			.orElseThrow(() -> new BusinessException(LinkErrorCode.LINK_NOT_FOUND));
+		Link link = findMyLink(memberId, linkId);
 		return LinkDetailResponse.from(link, LocalDate.now());
+	}
+
+	/**
+	 * 링크 수정 (LINK-04). 보낸 값만 바꾸고, 없거나 남의 링크면 40430.
+	 * URL이 바뀌면 같은 서랍 안 중복을 다시 검사하고(40930), 보강을 처음부터 다시 한다 (커밋 뒤 자동 보강 이벤트 발행).
+	 */
+	@Transactional
+	public LinkDetailResponse update(Long memberId, Long linkId, LinkUpdateRequest request) {
+		Link link = findMyLink(memberId, linkId);
+		if (request.url() != null && changeUrl(link, request.url())) {
+			eventPublisher.publishEvent(new LinkEnrichRequestedEvent(link.getId(), memberId));
+		}
+		if (request.title() != null) {
+			link.changeTitle(request.title());
+		}
+		if (request.memo() != null) {
+			link.changeMemo(request.memo());
+		}
+		// 수정 시각(updatedAt)은 DB에 반영할 때 채워지므로, 응답을 만들기 전에 반영한다
+		try {
+			linkRepository.flush();
+		} catch (DataIntegrityViolationException exception) {
+			throw translateDuplicateUrl(exception);
+		}
+		return LinkDetailResponse.from(link, LocalDate.now());
+	}
+
+	/** 자동 보강(#38)이 읽을 링크 URL. 그사이 링크가 삭제되었으면 비어 있다. */
+	public Optional<String> findUrlForEnrichment(Long linkId) {
+		return linkRepository.findById(linkId).map(Link::getUrl);
+	}
+
+	/**
+	 * 자동 보강 성공 결과를 저장한다 (#38). 제목을 바꿀지, 추천 서랍을 남길지는 {@link Link}가 정한다.
+	 * 보강하는 사이 링크가 삭제되었거나 URL이 바뀌었으면 옛 URL의 결과이므로 저장하지 않는다.
+	 *
+	 * @param enrichedUrl 보강에 쓴 URL ({@link #findUrlForEnrichment}로 읽은 값)
+	 */
+	@Transactional
+	public void completeEnrichment(Long linkId, String enrichedUrl, String title, String summary,
+		String suggestedName) {
+		findEnrichTarget(linkId, enrichedUrl)
+			.ifPresent(link -> link.completeEnrichment(title, summary, suggestedName));
+	}
+
+	/** 자동 보강 실패를 남긴다 (#38). 링크가 삭제되었거나 URL이 바뀌었으면 남기지 않는다. */
+	@Transactional
+	public void failEnrichment(Long linkId, String enrichedUrl, String reason) {
+		findEnrichTarget(linkId, enrichedUrl).ifPresent(link -> link.failEnrichment(reason));
+	}
+
+	private Optional<Link> findEnrichTarget(Long linkId, String enrichedUrl) {
+		return linkRepository.findById(linkId).filter(link -> link.getUrl().equals(enrichedUrl));
 	}
 
 	/**
@@ -90,11 +157,51 @@ public class LinkService {
 	}
 
 	private void validateSort(Sort sort) {
+		if (sort.stream().count() > 1) {
+			throw new BusinessException(CommonErrorCode.INVALID_INPUT, INVALID_SORT);
+		}
 		for (Sort.Order order : sort) {
 			if (!ALLOWED_SORTS.contains(order.getProperty() + "," + order.getDirection().name())) {
 				throw new BusinessException(CommonErrorCode.INVALID_INPUT, INVALID_SORT);
 			}
 		}
+	}
+
+	private Link findMyLink(Long memberId, Long linkId) {
+		return linkRepository.findByIdAndMemberId(linkId, memberId)
+			.orElseThrow(() -> new BusinessException(LinkErrorCode.LINK_NOT_FOUND));
+	}
+
+	/**
+	 * 정규화한 URL이 지금과 같으면 그대로 두고, 다르면 같은 서랍 안 중복을 검사한 뒤 바꾼다.
+	 *
+	 * @return URL을 바꿨으면 true
+	 */
+	private boolean changeUrl(Link link, String url) {
+		String urlHash = toUrlHash(url);
+		if (urlHash.equals(link.getUrlHash())) {
+			return false;
+		}
+		if (linkRepository.existsByCollectionIdAndUrlHash(link.getCollectionId(), urlHash)) {
+			throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL);
+		}
+		link.changeUrl(url, urlHash);
+		return true;
+	}
+
+	/**
+	 * 같은 서랍·같은 URL 유니크 제약에 걸렸으면 409 DUPLICATE_LINK_URL로 바꾼다.
+	 * 동시에 들어온 두 요청이 미리 하는 중복 검사를 함께 지나친 경우다. 다른 제약 위반은 그대로 둔다.
+	 * DB마다 제약 이름 앞뒤에 스키마·테이블 이름이나 대문자 표기가 붙어서, 대소문자 없이 포함 여부로 본다.
+	 */
+	static RuntimeException translateDuplicateUrl(DataIntegrityViolationException exception) {
+		for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+			if (cause instanceof ConstraintViolationException violation && violation.getConstraintName() != null
+				&& violation.getConstraintName().toLowerCase(Locale.ROOT).contains(Link.UK_COLLECTION_URL_HASH)) {
+				return new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL);
+			}
+		}
+		return exception;
 	}
 
 	/** http·https가 아니거나 호스트가 잘못된 URL은 INVALID_URL(40030)로 바꾼다. */

@@ -124,12 +124,12 @@ class CollectionServiceTest {
 	}
 
 	@Test
-	void 저장소_없음은_API_명세_확정값이다() {
+	void 서랍_없음은_40420이다() {
 		CollectionErrorCode errorCode = CollectionErrorCode.COLLECTION_NOT_FOUND;
 
 		assertThat(errorCode.getCode()).isEqualTo(40420);
 		assertThat(errorCode.getHttpStatus().value()).isEqualTo(404);
-		assertThat(errorCode.getMessage()).isEqualTo("저장소를 찾을 수 없습니다.");
+		assertThat(errorCode.getMessage()).isEqualTo("서랍을 찾을 수 없습니다.");
 	}
 
 	@Test

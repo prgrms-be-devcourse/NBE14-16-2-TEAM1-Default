@@ -42,7 +42,7 @@ public class CollectionController {
 					"content":{"fieldErrors":[{"field":"name","reason":"서랍 이름을 입력해 주세요."}]}}""")))
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "같은 이름의 서랍이 있음",
 			content = @Content(mediaType = "application/json", examples = @ExampleObject(
-					value = "{\"code\":40920,\"message\":\"이미 같은 이름의 저장소가 있습니다.\",\"content\":null}")))
+					value = "{\"code\":40920,\"message\":\"이미 같은 이름의 서랍이 있습니다.\",\"content\":null}")))
 	@PostMapping
 	public ResponseEntity<ApiResponse<CollectionResponse>> create(@LoginMember AuthMember member,
 			@Valid @RequestBody CollectionCreateRequest request) {
