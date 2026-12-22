@@ -87,7 +87,7 @@ jobs:
                 changes_requested: '🔧 리뷰(수정 요청)',
                 commented: '💭 리뷰(코멘트)',
               };
-              if (review.user.login === pr.user.login || !labels[review.state]) {
+              if (!labels[review.state]) {
                 return;
               }
               if (review.state === 'commented' && !review.body?.trim()) {
@@ -96,11 +96,19 @@ jobs:
                   pull_number: pr.number,
                   review_id: review.id,
                 });
-                if (comments.every((comment) => comment.in_reply_to_id)) {
+                if (comments.length === 0) {
                   return;
                 }
+                if (comments.every((comment) => comment.in_reply_to_id)) {
+                  text = `↪️ 답글 - ${linkOf(pr, comments[0].html_url)}, 작성자 ${nameOf(review.user.login)}`;
+                }
               }
-              text = `${labels[review.state]} - ${linkOf(pr, review.html_url)}, 리뷰어 ${nameOf(review.user.login)}`;
+              if (!text) {
+                if (review.user.login === pr.user.login) {
+                  return;
+                }
+                text = `${labels[review.state]} - ${linkOf(pr, review.html_url)}, 리뷰어 ${nameOf(review.user.login)}`;
+              }
             }
 
             if (!text) {
