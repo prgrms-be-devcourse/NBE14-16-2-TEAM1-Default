@@ -2,8 +2,11 @@ package com.linkproject.link.service;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -59,7 +62,11 @@ public class LinkService {
 
 		Link link = Link.create(collection.getMember(), collection, request.url(), urlHash,
 			request.title(), request.memo(), LinkSource.MANUAL);
-		return LinkDetailResponse.from(linkRepository.save(link), LocalDate.now());
+		try {
+			return LinkDetailResponse.from(linkRepository.saveAndFlush(link), LocalDate.now());
+		} catch (DataIntegrityViolationException exception) {
+			throw translateDuplicateUrl(exception);
+		}
 	}
 
 	/** 서랍의 링크 목록 (LINK-02). 남의 서랍이면 40420, 허용하지 않은 정렬이면 40000. */
@@ -94,6 +101,12 @@ public class LinkService {
 		}
 		if (request.memo() != null) {
 			link.changeMemo(request.memo());
+		}
+		// 수정 시각(updatedAt)은 DB에 반영할 때 채워지므로, 응답을 만들기 전에 반영한다
+		try {
+			linkRepository.flush();
+		} catch (DataIntegrityViolationException exception) {
+			throw translateDuplicateUrl(exception);
 		}
 		return LinkDetailResponse.from(link, LocalDate.now());
 	}
@@ -134,6 +147,21 @@ public class LinkService {
 			throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL);
 		}
 		link.changeUrl(url, urlHash);
+	}
+
+	/**
+	 * 같은 서랍·같은 URL 유니크 제약에 걸렸으면 409 DUPLICATE_LINK_URL로 바꾼다.
+	 * 동시에 들어온 두 요청이 미리 하는 중복 검사를 함께 지나친 경우다. 다른 제약 위반은 그대로 둔다.
+	 * DB마다 제약 이름 앞뒤에 스키마·테이블 이름이나 대문자 표기가 붙어서, 대소문자 없이 포함 여부로 본다.
+	 */
+	static RuntimeException translateDuplicateUrl(DataIntegrityViolationException exception) {
+		for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+			if (cause instanceof ConstraintViolationException violation && violation.getConstraintName() != null
+				&& violation.getConstraintName().toLowerCase(Locale.ROOT).contains(Link.UK_COLLECTION_URL_HASH)) {
+				return new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL);
+			}
+		}
+		return exception;
 	}
 
 	/** http·https가 아니거나 호스트가 잘못된 URL은 INVALID_URL(40030)로 바꾼다. */

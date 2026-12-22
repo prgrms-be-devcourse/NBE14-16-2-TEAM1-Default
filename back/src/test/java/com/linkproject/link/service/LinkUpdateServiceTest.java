@@ -3,6 +3,8 @@ package com.linkproject.link.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDateTime;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,10 +85,26 @@ class LinkUpdateServiceTest {
 		LinkDetailResponse response = update("https://kotlinlang.org", null, null);
 
 		assertThat(response.url()).isEqualTo("https://kotlinlang.org");
+		assertThat(response.title()).isEqualTo("Spring Blog");
 		assertThat(response.enrichStatus()).isEqualTo(EnrichStatus.PENDING);
 		assertThat(response.summary()).isNull();
 		assertThat(response.enrichError()).isNull();
 		assertThat(response.suggestedCollectionName()).isNull();
+	}
+
+	@Test
+	void URL로_채워진_제목은_URL을_바꾸면_새_URL로_바뀐다() {
+		linkId = save("https://spring.io/guides", null, null);
+
+		assertThat(update("https://kotlinlang.org", null, null).title()).isEqualTo("https://kotlinlang.org");
+	}
+
+	@Test
+	void 수정_응답의_수정_시각은_수정한_뒤의_시각이다() {
+		LocalDateTime before = LocalDateTime.of(2020, 1, 1, 0, 0);
+		execute("update link set updated_at = '2020-01-01 00:00:00' where id = :id");
+
+		assertThat(update(null, "새 제목", null).updatedAt()).isAfter(before);
 	}
 
 	@Test
