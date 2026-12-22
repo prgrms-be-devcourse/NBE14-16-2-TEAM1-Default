@@ -24,9 +24,10 @@ import jakarta.servlet.DispatcherType;
 @EnableWebSecurity
 public class SecurityConfig {
 
-	/** 인증 없이 열어 두는 경로: 회원가입, Swagger UI, API 문서, H2 콘솔(local) */
+	/** 인증 없이 열어 두는 경로: 회원가입, 로그인, Swagger UI, API 문서, H2 콘솔(local) */
 	private static final String[] PUBLIC_PATHS = {
 		"/api/auth/signup",
+		"/api/auth/login",
 		"/swagger-ui.html",
 		"/swagger-ui/**",
 		"/v3/api-docs/**",
