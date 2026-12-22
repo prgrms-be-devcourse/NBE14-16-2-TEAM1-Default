@@ -100,6 +100,13 @@ class LinkListServiceTest {
 	}
 
 	@Test
+	void 정렬을_두_개_이상_보내면_잘못된_입력이다() {
+		Sort twoSorts = Sort.by(Sort.Order.asc("title"), Sort.Order.desc("createdAt"));
+
+		assertErrorCode(() -> list(null, twoSorts), CommonErrorCode.INVALID_INPUT);
+	}
+
+	@Test
 	void 읽음_필터로_읽은_것과_안_읽은_것을_나눠_본다() {
 		execute("update link set read_at = :value where id = :id", LocalDateTime.of(2026, 12, 4, 9, 0), linkA);
 

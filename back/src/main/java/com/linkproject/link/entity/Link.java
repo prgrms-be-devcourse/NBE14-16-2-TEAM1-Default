@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -39,13 +40,17 @@ import lombok.NoArgsConstructor;
  *
  * <p>AI 컬럼(summary, enrichStatus, enrichError, suggestedCollectionName)은 P1-A에서 채우지만
  * 응답 형식이 나중에 바뀌지 않도록 처음부터 포함한다.
+ *
+ * <p>수정할 때는 바뀐 컬럼만 UPDATE한다 ({@code @DynamicUpdate}). 제목 수정·읽음·보강처럼 같은 링크를 동시에 고쳐도
+ * 다른 요청이 바꾼 컬럼을 이전 값으로 덮어쓰지 않는다.
  */
 @Entity
+@DynamicUpdate
 @Table(
 	name = "link",
 	uniqueConstraints = {
 		// 같은 서랍 안에서 정규화한 URL이 같으면 저장할 수 없다
-		@UniqueConstraint(name = "uk_link_collection_url_hash", columnNames = {"collection_id", "url_hash"})
+		@UniqueConstraint(name = Link.UK_COLLECTION_URL_HASH, columnNames = {"collection_id", "url_hash"})
 	},
 	indexes = {
 		// 서랍별 최근 등록순 목록
@@ -67,6 +72,8 @@ public class Link extends BaseTimeEntity {
 	public static final int MEMO_MAX_LENGTH = 500;
 	public static final int SUMMARY_MAX_LENGTH = 1000;
 	public static final int ENRICH_ERROR_MAX_LENGTH = 255;
+	/** 서랍·URL 유니크 제약 이름. 저장 중 이 제약에 걸렸는지 구분할 때 쓴다. */
+	public static final String UK_COLLECTION_URL_HASH = "uk_link_collection_url_hash";
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -174,6 +181,40 @@ public class Link extends BaseTimeEntity {
 	/** API 응답의 read 값. 별도 컬럼 없이 readAt이 있는지로 계산한다. */
 	public boolean isRead() {
 		return readAt != null;
+	}
+
+	/** 제목을 바꾼다. 빈 값이면 URL 앞 100자로 채운다 (LINK-04). */
+	public void changeTitle(String title) {
+		this.title = titleOrUrl(title, url);
+	}
+
+	/** 메모를 바꾼다. 빈 값이면 메모를 지운다 (LINK-04). */
+	public void changeMemo(String memo) {
+		this.memo = memo == null || memo.isBlank() ? null : memo;
+	}
+
+	/**
+	 * URL을 바꾸고 보강을 처음부터 다시 하도록 되돌린다 (LINK-04). 실제 보강 실행은 #38에서 한다.
+	 * 제목이 비어 있어 URL로 채워 둔 링크라면 제목도 새 URL로 바꾼다.
+	 *
+	 * @param urlHash {@link com.linkproject.link.util.UrlNormalizer#hash(String)}로 만든 새 URL의 값
+	 */
+	public void changeUrl(String url, String urlHash) {
+		boolean titleIsUrl = title.equals(titleOrUrl(null, this.url));
+		this.url = url.strip();
+		this.urlHash = urlHash;
+		if (titleIsUrl) {
+			this.title = titleOrUrl(null, this.url);
+		}
+		resetEnrichment();
+	}
+
+	/** 보강 결과(요약·실패 사유·추천 서랍)를 지우고 PENDING으로 되돌린다. URL 변경·새로고침(#40)에서 쓴다. */
+	public void resetEnrichment() {
+		this.enrichStatus = EnrichStatus.PENDING;
+		this.summary = null;
+		this.enrichError = null;
+		this.suggestedCollectionName = null;
 	}
 
 	private static String titleOrUrl(String title, String url) {
