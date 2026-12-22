@@ -1,0 +1,124 @@
+name: Slack 알림
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize, closed]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          MEMBER_NAMES: ${{ vars.MEMBER_NAMES }}
+        with:
+          script: |
+            const webhook = process.env.SLACK_WEBHOOK_URL;
+            if (!webhook) {
+              core.notice('SLACK_WEBHOOK_URL이 없어 알림을 보내지 않습니다');
+              return;
+            }
+
+            let names = {};
+            try {
+              names = JSON.parse(process.env.MEMBER_NAMES || '{}');
+            } catch {
+              core.warning('MEMBER_NAMES가 JSON 형식이 아니어서 GitHub 아이디로 표시합니다');
+            }
+            const nameOf = (login) => names[login] ?? login;
+            const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+            const titleOf = (item) => {
+              const matched = item.title.match(/^\[#?(\d+)\]\s*(?:[A-Za-z]+:\s*)?(.+)$/);
+              const title = matched ? `[#${matched[1]}] ${matched[2]}` : item.title;
+              if (item.pull_request || context.payload.pull_request) {
+                return `${title} (PR #${item.number})`;
+              }
+              return matched ? title : `[#${item.number}] ${item.title}`;
+            };
+            const linkOf = (item, url = item.html_url) => `<${url}|${escape(titleOf(item))}>`;
+            const ownersOf = (item) => item.assignees?.length > 0
+              ? item.assignees.map((user) => nameOf(user.login)).join(', ')
+              : nameOf(item.user.login);
+
+            const { eventName, payload } = context;
+            let text;
+
+            if (eventName === 'issues') {
+              text = `📋 이슈 - ${linkOf(payload.issue)}, 담당자 ${ownersOf(payload.issue)}`;
+            } else if (eventName === 'issue_comment') {
+              text = `💬 코멘트 - ${linkOf(payload.issue, payload.comment.html_url)}, 작성자 ${nameOf(payload.comment.user.login)}`;
+            } else if (eventName === 'pull_request') {
+              const pr = payload.pull_request;
+              if (payload.action === 'closed') {
+                if (!pr.merged) {
+                  return;
+                }
+                text = `🚀 병합 - ${linkOf(pr)}, 담당자 ${ownersOf(pr)}`;
+              } else if (pr.draft) {
+                return;
+              } else if (payload.action === 'synchronize') {
+                const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                  ...context.repo,
+                  pull_number: pr.number,
+                });
+                const reviewed = reviews.some((review) => review.user?.login !== pr.user.login);
+                text = `${reviewed ? '🔁 커밋(리뷰 반영)' : '⬆️ 커밋'} - ${linkOf(pr)}, 담당자 ${ownersOf(pr)}`;
+              } else {
+                text = `📬 PR - ${linkOf(pr)}, 담당자 ${ownersOf(pr)}`;
+              }
+            } else if (eventName === 'pull_request_review') {
+              const pr = payload.pull_request;
+              const review = payload.review;
+              const labels = {
+                approved: '✅ 리뷰(승인)',
+                changes_requested: '🔧 리뷰(수정 요청)',
+                commented: '💭 리뷰(코멘트)',
+              };
+              if (!labels[review.state]) {
+                return;
+              }
+              if (review.state === 'commented' && !review.body?.trim()) {
+                const comments = await github.paginate(github.rest.pulls.listCommentsForReview, {
+                  ...context.repo,
+                  pull_number: pr.number,
+                  review_id: review.id,
+                });
+                if (comments.length === 0) {
+                  return;
+                }
+                if (comments.every((comment) => comment.in_reply_to_id)) {
+                  text = `↪️ 답글 - ${linkOf(pr, comments[0].html_url)}, 작성자 ${nameOf(review.user.login)}`;
+                }
+              }
+              if (!text) {
+                if (review.user.login === pr.user.login) {
+                  return;
+                }
+                text = `${labels[review.state]} - ${linkOf(pr, review.html_url)}, 리뷰어 ${nameOf(review.user.login)}`;
+              }
+            }
+
+            if (!text) {
+              return;
+            }
+            const response = await fetch(webhook, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ text, unfurl_links: false, unfurl_media: false }),
+            });
+            if (!response.ok) {
+              core.warning(`Slack 전송 실패: ${response.status}`);
+            }
