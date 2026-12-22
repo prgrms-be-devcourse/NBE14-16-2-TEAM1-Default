@@ -96,7 +96,7 @@ class LinkControllerTest {
 				.content("{\"url\": \"https://spring.io/blog\"}"))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value(40930))
-			.andExpect(jsonPath("$.message").value("이미 저장소에 저장된 URL입니다."));
+			.andExpect(jsonPath("$.message").value("이미 서랍에 저장된 URL입니다."));
 	}
 
 	@Test
@@ -170,6 +170,6 @@ class LinkControllerTest {
 				.content("{\"url\": \"https://spring.io/blog\"}"))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value(40930))
-			.andExpect(jsonPath("$.message").value("이미 저장소에 저장된 URL입니다."));
+			.andExpect(jsonPath("$.message").value("이미 서랍에 저장된 URL입니다."));
 	}
 }

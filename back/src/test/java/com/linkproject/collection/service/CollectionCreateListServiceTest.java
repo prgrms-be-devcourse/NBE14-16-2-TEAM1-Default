@@ -127,7 +127,7 @@ class CollectionCreateListServiceTest {
 	}
 
 	@Test
-	void 서랍_이름_중복은_저장소_담당이_정한_40920이다() {
+	void 서랍_이름_중복은_서랍_담당이_정한_40920이다() {
 		CollectionErrorCode errorCode = CollectionErrorCode.DUPLICATE_COLLECTION_NAME;
 
 		assertThat(errorCode.getCode()).isEqualTo(40920);

@@ -13,7 +13,7 @@ import org.springframework.http.HttpStatus;
  *   <tr><td>00~09</td><td>공통 (인증 필터 401·403 포함)</td><td>CommonErrorCode</td></tr>
  *   <tr><td>10~14</td><td>회원</td><td>MemberErrorCode</td></tr>
  *   <tr><td>15~19</td><td>인증</td><td>AuthErrorCode</td></tr>
- *   <tr><td>20~29</td><td>저장소</td><td>CollectionErrorCode</td></tr>
+ *   <tr><td>20~29</td><td>서랍</td><td>CollectionErrorCode</td></tr>
  *   <tr><td>30~39</td><td>링크</td><td>LinkErrorCode</td></tr>
  *   <tr><td>40~49</td><td>리마인드 (읽음·마감일·알림·브리핑)</td><td>ReminderErrorCode</td></tr>
  *   <tr><td>50~59</td><td>AI (보강·LLM)</td><td>AiErrorCode</td></tr>
