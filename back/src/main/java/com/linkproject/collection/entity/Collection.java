@@ -31,7 +31,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(
 		name = "collection",
-		uniqueConstraints = @UniqueConstraint(name = "uk_collection_member_name", columnNames = {"member_id", "name"}),
+		uniqueConstraints = @UniqueConstraint(name = Collection.UK_MEMBER_NAME, columnNames = {"member_id", "name"}),
 		indexes = @Index(name = "idx_collection_member_created", columnList = "member_id, created_at")
 )
 @Getter
@@ -40,6 +40,8 @@ public class Collection extends BaseTimeEntity {
 
 	public static final String DEFAULT_NAME = "미분류";
 	public static final int NAME_MAX_LENGTH = 20;
+	/** 회원·이름 유니크 제약 이름. 저장 중 이 제약에 걸렸는지 구분할 때 쓴다. */
+	public static final String UK_MEMBER_NAME = "uk_collection_member_name";
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
