@@ -42,6 +42,7 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	systemProperty 'user.timezone', 'Asia/Seoul'
 }
 
 // 네이버 코딩 컨벤션 검사 (팀 코드 컨벤션). 경고가 하나라도 있으면 빌드 실패

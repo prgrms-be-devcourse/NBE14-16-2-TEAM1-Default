@@ -20,6 +20,19 @@ spring:
         jdbc:
           time_zone: Asia/Seoul
 
+  data:
+    web:
+      pageable:
+        max-page-size: 100
+
+  servlet:
+    multipart:
+      enabled: false
+
+server:
+  error:
+    include-stacktrace: never
+
 ai:
   llm:
     provider: fake         # LlmClient 구현 선택. fake = 고정 응답(API 키 불필요). 실제 LLM은 P1-A(#38)에서 추가
