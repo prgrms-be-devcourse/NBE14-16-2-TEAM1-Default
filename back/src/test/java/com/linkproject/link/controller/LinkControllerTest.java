@@ -1,5 +1,6 @@
 package com.linkproject.link.controller;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,7 +23,7 @@ import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.service.LinkService;
 import com.linkproject.member.entity.Member;
 
-/** 이슈 #15·#17·#18: 링크 추가(201)·상세 조회(200)·수정(200)의 응답 형식과 에러 응답(400·404·409). */
+/** 이슈 #15·#17·#18·#19: 링크 추가(201)·상세 조회(200)·수정(200)·삭제(200)의 응답 형식과 에러 응답(400·401·404·409). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -171,5 +172,41 @@ class LinkControllerTest {
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value(40930))
 			.andExpect(jsonPath("$.message").value("이미 서랍에 저장된 URL입니다."));
+	}
+
+	@Test
+	void 링크를_삭제하면_200이고_다시_조회하면_404다() throws Exception {
+		Long linkId = linkService.create(me.getId(),
+			new LinkCreateRequest("https://spring.io/blog", null, null, null)).linkId();
+
+		mockMvc.perform(delete("/api/links/{linkId}", linkId).with(login))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content").doesNotExist());
+
+		mockMvc.perform(get("/api/links/{linkId}", linkId).with(login))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40430));
+	}
+
+	@Test
+	void 남의_링크를_삭제하면_404다() throws Exception {
+		Long linkId = linkService.create(me.getId(),
+			new LinkCreateRequest("https://spring.io/blog", null, null, null)).linkId();
+		Member other = testMembers.create();
+
+		mockMvc.perform(delete("/api/links/{linkId}", linkId).with(testMembers.loginAs(other)))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40430));
+
+		mockMvc.perform(get("/api/links/{linkId}", linkId).with(login))
+			.andExpect(status().isOk());
+	}
+
+	@Test
+	void 토큰_없이_삭제하면_401이다() throws Exception {
+		mockMvc.perform(delete("/api/links/{linkId}", 1L))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.code").value(40100));
 	}
 }
