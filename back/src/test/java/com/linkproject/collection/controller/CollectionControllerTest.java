@@ -1,6 +1,5 @@
 package com.linkproject.collection.controller;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -12,17 +11,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.linkproject.collection.entity.Collection;
-import com.linkproject.collection.repository.CollectionRepository;
-import com.linkproject.global.security.AuthMember;
-import com.linkproject.member.entity.Member;
-import com.linkproject.member.entity.Role;
-import com.linkproject.member.repository.MemberRepository;
+import com.linkproject.global.support.TestMembers;
 
 /** 이슈 #20: POST·GET /api/collections 응답 형식(201·200)과 입력값·중복·미인증(401) 에러 응답. */
 @SpringBootTest
@@ -34,20 +29,13 @@ class CollectionControllerTest {
 	private MockMvc mockMvc;
 
 	@Autowired
-	private MemberRepository memberRepository;
+	private TestMembers testMembers;
 
-	@Autowired
-	private CollectionRepository collectionRepository;
-
-	private UsernamePasswordAuthenticationToken login;
+	private RequestPostProcessor login;
 
 	@BeforeEach
 	void setUp() {
-		Member me = memberRepository.save(Member.create("me@test.com", "{bcrypt}hash", "채운"));
-		collectionRepository.save(Collection.createDefault(me));
-
-		AuthMember authMember = new AuthMember(me.getId(), Role.USER);
-		login = UsernamePasswordAuthenticationToken.authenticated(authMember, null, authMember.authorities());
+		login = testMembers.loginAs(testMembers.create());
 	}
 
 	@Test
@@ -98,7 +86,7 @@ class CollectionControllerTest {
 	void 내_서랍_목록은_미분류가_맨_위다() throws Exception {
 		create("{\"name\": \"개발 공부\"}");
 
-		mockMvc.perform(get("/api/collections").with(authentication(login)))
+		mockMvc.perform(get("/api/collections").with(login))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.code").value(200))
 				.andExpect(jsonPath("$.content.length()").value(2))
@@ -125,7 +113,7 @@ class CollectionControllerTest {
 	}
 
 	private ResultActions create(String body) throws Exception {
-		return mockMvc.perform(post("/api/collections").with(authentication(login))
+		return mockMvc.perform(post("/api/collections").with(login)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(body));
 	}

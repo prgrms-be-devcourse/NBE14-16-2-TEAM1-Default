@@ -5,19 +5,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import com.linkproject.global.config.JpaAuditingConfig;
+import com.linkproject.global.support.RepositoryTest;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.MemberStatus;
 import com.linkproject.member.entity.Role;
 
-/** @DataJpaTest는 @Configuration을 불러오지 않으므로 created_at을 채우려면 JpaAuditingConfig를 직접 가져온다. */
-@DataJpaTest
-@Import(JpaAuditingConfig.class)
+@RepositoryTest
 class MemberRepositoryTest {
 
 	@Autowired
