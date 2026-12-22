@@ -3,6 +3,7 @@ package com.linkproject.link.controller;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -14,6 +15,7 @@ import com.linkproject.global.security.AuthMember;
 import com.linkproject.global.security.LoginMember;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkDetailResponse;
+import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.service.LinkService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -48,6 +50,26 @@ public class LinkController {
 	public ResponseEntity<ApiResponse<LinkDetailResponse>> getLink(@LoginMember AuthMember member,
 		@PathVariable Long linkId) {
 		LinkDetailResponse response = linkService.getLink(member.memberId(), linkId);
+		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	@Operation(summary = "링크 수정 (LINK-04)",
+		description = "보낸 값만 바꾼다. 제목을 빈 값으로 보내면 URL이 제목이 되고, 메모를 빈 값으로 보내면 메모를 지운다. "
+			+ "URL이 바뀌면 보강을 다시 한다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "수정 성공")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "입력값 오류·잘못된 URL",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40030,\"message\":\"올바른 URL이 아닙니다.\",\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없거나 남의 링크",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40430,\"message\":\"링크를 찾을 수 없습니다.\",\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "같은 서랍에 같은 URL이 있음",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40930,\"message\":\"이미 저장소에 저장된 URL입니다.\",\"content\":null}")))
+	@PatchMapping("/{linkId}")
+	public ResponseEntity<ApiResponse<LinkDetailResponse>> update(@LoginMember AuthMember member,
+		@PathVariable Long linkId, @Valid @RequestBody LinkUpdateRequest request) {
+		LinkDetailResponse response = linkService.update(member.memberId(), linkId, request);
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 }

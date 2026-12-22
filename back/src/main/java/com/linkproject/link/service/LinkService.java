@@ -21,6 +21,7 @@ import com.linkproject.global.response.PageResponse;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkDetailResponse;
 import com.linkproject.link.dto.LinkSummary;
+import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.entity.Link;
 import com.linkproject.link.entity.LinkSource;
 import com.linkproject.link.exception.LinkErrorCode;
@@ -74,8 +75,26 @@ public class LinkService {
 
 	/** 링크 상세 (LINK-03). 없거나 남의 링크면 40430. 상세를 볼 때 읽음 처리(D-18)는 이 메서드에 넣는다. */
 	public LinkDetailResponse getLink(Long memberId, Long linkId) {
-		Link link = linkRepository.findByIdAndMemberId(linkId, memberId)
-			.orElseThrow(() -> new BusinessException(LinkErrorCode.LINK_NOT_FOUND));
+		Link link = findMyLink(memberId, linkId);
+		return LinkDetailResponse.from(link, LocalDate.now());
+	}
+
+	/**
+	 * 링크 수정 (LINK-04). 보낸 값만 바꾸고, 없거나 남의 링크면 40430.
+	 * URL이 바뀌면 같은 서랍 안 중복을 다시 검사하고(40930), 보강을 다시 하도록 되돌린다.
+	 */
+	@Transactional
+	public LinkDetailResponse update(Long memberId, Long linkId, LinkUpdateRequest request) {
+		Link link = findMyLink(memberId, linkId);
+		if (request.url() != null) {
+			changeUrl(link, request.url());
+		}
+		if (request.title() != null) {
+			link.changeTitle(request.title());
+		}
+		if (request.memo() != null) {
+			link.changeMemo(request.memo());
+		}
 		return LinkDetailResponse.from(link, LocalDate.now());
 	}
 
@@ -90,11 +109,31 @@ public class LinkService {
 	}
 
 	private void validateSort(Sort sort) {
+		if (sort.stream().count() > 1) {
+			throw new BusinessException(CommonErrorCode.INVALID_INPUT, INVALID_SORT);
+		}
 		for (Sort.Order order : sort) {
 			if (!ALLOWED_SORTS.contains(order.getProperty() + "," + order.getDirection().name())) {
 				throw new BusinessException(CommonErrorCode.INVALID_INPUT, INVALID_SORT);
 			}
 		}
+	}
+
+	private Link findMyLink(Long memberId, Long linkId) {
+		return linkRepository.findByIdAndMemberId(linkId, memberId)
+			.orElseThrow(() -> new BusinessException(LinkErrorCode.LINK_NOT_FOUND));
+	}
+
+	/** 정규화한 URL이 지금과 같으면 그대로 두고, 다르면 같은 서랍 안 중복을 검사한 뒤 바꾼다. */
+	private void changeUrl(Link link, String url) {
+		String urlHash = toUrlHash(url);
+		if (urlHash.equals(link.getUrlHash())) {
+			return;
+		}
+		if (linkRepository.existsByCollectionIdAndUrlHash(link.getCollectionId(), urlHash)) {
+			throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL);
+		}
+		link.changeUrl(url, urlHash);
 	}
 
 	/** http·https가 아니거나 호스트가 잘못된 URL은 INVALID_URL(40030)로 바꾼다. */

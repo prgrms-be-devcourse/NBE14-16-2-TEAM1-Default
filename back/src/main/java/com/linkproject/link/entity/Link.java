@@ -176,6 +176,35 @@ public class Link extends BaseTimeEntity {
 		return readAt != null;
 	}
 
+	/** 제목을 바꾼다. 빈 값이면 URL 앞 100자로 채운다 (LINK-04). */
+	public void changeTitle(String title) {
+		this.title = titleOrUrl(title, url);
+	}
+
+	/** 메모를 바꾼다. 빈 값이면 메모를 지운다 (LINK-04). */
+	public void changeMemo(String memo) {
+		this.memo = memo == null || memo.isBlank() ? null : memo;
+	}
+
+	/**
+	 * URL을 바꾸고 보강을 처음부터 다시 하도록 되돌린다 (LINK-04). 실제 보강 실행은 #38에서 한다.
+	 *
+	 * @param urlHash {@link com.linkproject.link.util.UrlNormalizer#hash(String)}로 만든 새 URL의 값
+	 */
+	public void changeUrl(String url, String urlHash) {
+		this.url = url.strip();
+		this.urlHash = urlHash;
+		resetEnrichment();
+	}
+
+	/** 보강 결과(요약·실패 사유·추천 서랍)를 지우고 PENDING으로 되돌린다. URL 변경·새로고침(#40)에서 쓴다. */
+	public void resetEnrichment() {
+		this.enrichStatus = EnrichStatus.PENDING;
+		this.summary = null;
+		this.enrichError = null;
+		this.suggestedCollectionName = null;
+	}
+
 	private static String titleOrUrl(String title, String url) {
 		if (title != null && !title.isBlank()) {
 			return title.strip();

@@ -2,6 +2,7 @@ package com.linkproject.link.controller;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -25,7 +26,7 @@ import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.Role;
 import com.linkproject.member.repository.MemberRepository;
 
-/** 이슈 #15·#17: 링크 추가(201)·상세 조회(200)의 응답 형식과 에러 응답(400·404·409). */
+/** 이슈 #15·#17·#18: 링크 추가(201)·상세 조회(200)·수정(200)의 응답 형식과 에러 응답(400·404·409). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -128,5 +129,57 @@ class LinkControllerTest {
 			.andExpect(jsonPath("$.code").value(40430))
 			.andExpect(jsonPath("$.message").value("링크를 찾을 수 없습니다."))
 			.andExpect(jsonPath("$.content").doesNotExist());
+	}
+
+	@Test
+	void 링크를_수정하면_200과_수정된_링크를_돌려준다() throws Exception {
+		Long linkId = linkService.create(me.getId(),
+			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", null, null)).linkId();
+
+		mockMvc.perform(patch("/api/links/{linkId}", linkId).with(authentication(login))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"title\": \"새 제목\"}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content.linkId").value(linkId))
+			.andExpect(jsonPath("$.content.title").value("새 제목"))
+			.andExpect(jsonPath("$.content.url").value("https://spring.io/blog"));
+	}
+
+	@Test
+	void URL을_빈_값으로_수정하면_400이다() throws Exception {
+		Long linkId = linkService.create(me.getId(),
+			new LinkCreateRequest("https://spring.io/blog", null, null, null)).linkId();
+
+		mockMvc.perform(patch("/api/links/{linkId}", linkId).with(authentication(login))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"url\": \"\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000))
+			.andExpect(jsonPath("$.content.fieldErrors[0].field").value("url"))
+			.andExpect(jsonPath("$.content.fieldErrors[0].reason").value("URL을 입력해 주세요."));
+	}
+
+	@Test
+	void 없는_링크를_수정하면_404다() throws Exception {
+		mockMvc.perform(patch("/api/links/{linkId}", 999_999L).with(authentication(login))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"title\": \"새 제목\"}"))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40430));
+	}
+
+	@Test
+	void 같은_서랍에_있는_URL로_수정하면_409다() throws Exception {
+		linkService.create(me.getId(), new LinkCreateRequest("https://spring.io/blog", null, null, null));
+		Long linkId = linkService.create(me.getId(),
+			new LinkCreateRequest("https://kotlinlang.org", null, null, null)).linkId();
+
+		mockMvc.perform(patch("/api/links/{linkId}", linkId).with(authentication(login))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"url\": \"https://spring.io/blog\"}"))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value(40930))
+			.andExpect(jsonPath("$.message").value("이미 저장소에 저장된 URL입니다."));
 	}
 }
