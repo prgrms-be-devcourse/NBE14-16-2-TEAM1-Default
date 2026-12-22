@@ -24,7 +24,7 @@ import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.Role;
 import com.linkproject.member.repository.MemberRepository;
 
-/** 이슈 #20: POST·GET /api/collections 응답 형식(201·200)과 입력값·중복 에러 응답. */
+/** 이슈 #20: POST·GET /api/collections 응답 형식(201·200)과 입력값·중복·미인증(401) 에러 응답. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -106,6 +106,22 @@ class CollectionControllerTest {
 				.andExpect(jsonPath("$.content[0].isDefault").value(true))
 				.andExpect(jsonPath("$.content[1].name").value("개발 공부"))
 				.andExpect(jsonPath("$.content[1].isDefault").value(false));
+	}
+
+	@Test
+	void 토큰_없이_서랍을_만들면_401이다() throws Exception {
+		mockMvc.perform(post("/api/collections")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\": \"개발 공부\"}"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value(40100));
+	}
+
+	@Test
+	void 토큰_없이_서랍_목록을_보면_401이다() throws Exception {
+		mockMvc.perform(get("/api/collections"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value(40100));
 	}
 
 	private ResultActions create(String body) throws Exception {
