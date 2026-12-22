@@ -1,7 +1,9 @@
 package com.linkproject.auth.controller;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -12,10 +14,12 @@ import com.linkproject.auth.dto.LoginResponse;
 import com.linkproject.auth.dto.SignupRequest;
 import com.linkproject.auth.dto.SignupResponse;
 import com.linkproject.auth.service.AuthService;
+import com.linkproject.auth.service.IssuedTokens;
 import com.linkproject.global.response.ApiResponse;
 import com.linkproject.member.service.MemberService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -51,7 +55,8 @@ public class AuthController {
 	}
 
 	@Operation(summary = "로그인 (AUTH-02)",
-		description = "Access Token(30분)을 발급한다. 이메일과 비밀번호 중 무엇이 틀렸는지는 알려 주지 않는다.")
+		description = "Access Token(30분)은 본문, Refresh Token(7일)은 HttpOnly 쿠키로 발급한다. "
+			+ "이메일과 비밀번호 중 무엇이 틀렸는지는 알려 주지 않는다.")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "로그인 성공",
 		useReturnTypeSchema = true,
 		content = @Content(examples = @ExampleObject(value = "{\"code\":200,\"message\":null,"
@@ -67,7 +72,35 @@ public class AuthController {
 			value = "{\"code\":40315,\"message\":\"정지된 회원입니다.\",\"content\":null}")))
 	@PostMapping("/login")
 	public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
-		String accessToken = authService.login(request.email(), request.password());
-		return ResponseEntity.ok(ApiResponse.ok(new LoginResponse(accessToken)));
+		return tokenResponse(authService.login(request.email(), request.password()));
+	}
+
+	@Operation(summary = "토큰 재발급 (AUTH-03)",
+		description = "쿠키의 Refresh Token으로 Access Token과 Refresh Token을 모두 새로 받는다. 이전 Refresh Token은 다시 쓸 수 없다. "
+			+ "쿠키는 로그인하면 브라우저가 저장하고 자동으로 보낸다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "재발급 성공",
+		useReturnTypeSchema = true,
+		content = @Content(examples = @ExampleObject(value = "{\"code\":200,\"message\":null,"
+			+ "\"content\":{\"accessToken\":\"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signature\"}}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+		description = "Refresh Token이 없음·만료·미등록이거나, 이미 사용됨 (모든 기기에서 로그아웃)",
+		content = @Content(examples = {
+			@ExampleObject(name = "40116 없음·만료·미등록",
+				value = "{\"code\":40116,\"message\":\"로그인이 만료되었습니다. 다시 로그인해 주세요.\",\"content\":null}"),
+			@ExampleObject(name = "40117 이미 사용됨", value = "{\"code\":40117,"
+				+ "\"message\":\"이미 사용된 토큰입니다. 보안을 위해 모든 기기에서 로그아웃했습니다.\",\"content\":null}")}))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "정지된 회원",
+		content = @Content(examples = @ExampleObject(
+			value = "{\"code\":40315,\"message\":\"정지된 회원입니다.\",\"content\":null}")))
+	@PostMapping("/refresh")
+	public ResponseEntity<ApiResponse<LoginResponse>> refresh(
+		@Parameter(hidden = true) @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken) {
+		return tokenResponse(authService.refresh(refreshToken));
+	}
+
+	private static ResponseEntity<ApiResponse<LoginResponse>> tokenResponse(IssuedTokens tokens) {
+		return ResponseEntity.ok()
+			.header(HttpHeaders.SET_COOKIE, RefreshTokenCookie.create(tokens.refreshToken()).toString())
+			.body(ApiResponse.ok(new LoginResponse(tokens.accessToken())));
 	}
 }

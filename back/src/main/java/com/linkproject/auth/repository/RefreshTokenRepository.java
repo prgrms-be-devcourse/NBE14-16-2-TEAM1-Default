@@ -1,0 +1,42 @@
+package com.linkproject.auth.repository;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.linkproject.auth.entity.RefreshToken;
+import com.linkproject.member.entity.Member;
+
+import jakarta.persistence.LockModeType;
+
+public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
+
+	Optional<RefreshToken> findByTokenHash(String tokenHash);
+
+	/**
+	 * 회원 행을 잠그고 조회한다. 같은 회원의 재발급과 전체 삭제가 한 번에 하나씩만 실행되게 해서, 삭제하는 동안 새 토큰이 생기지 않게 한다.
+	 *
+	 * <p>MemberService는 비밀번호 변경(#30)·탈퇴(#32)에서 토큰을 지우려고 이 도메인을 부르게 된다. 서로 부르는 구조가 되지 않게 여기에 둔다.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select m from Member m where m.id = :memberId")
+	Optional<Member> findMemberForUpdate(@Param("memberId") Long memberId);
+
+	/** 아직 쓰지 않은 토큰만 폐기한다. 같은 토큰으로 동시에 요청하면 한 요청만 1을 받는다. */
+	@Modifying
+	@Query("update RefreshToken r set r.revokedAt = :now where r.id = :id and r.revokedAt is null")
+	int revokeIfUnused(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+	@Modifying
+	@Query("delete from RefreshToken r where r.member.id = :memberId")
+	int deleteAllByMemberId(@Param("memberId") Long memberId);
+
+	@Modifying
+	@Query("delete from RefreshToken r where r.expiresAt <= :now")
+	int deleteAllExpired(@Param("now") LocalDateTime now);
+}

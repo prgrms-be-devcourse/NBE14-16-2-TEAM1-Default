@@ -40,6 +40,10 @@ server:
 jwt:
   secret: ${JWT_SECRET:}  # Access Token 서명 키 (32바이트 이상). 비우면 local에서만 켤 때마다 임의의 키를 만든다
 
+auth:
+  refresh-token:
+    cleanup-cron: "0 0 4 * * *"  # 만료된 Refresh Token을 지우는 시각 (매일 04:00, KST)
+
 ai:
   llm:
     provider: fake         # LlmClient 구현 선택. fake = 고정 응답(API 키 불필요). 실제 LLM은 P1-A(#38)에서 추가
