@@ -84,6 +84,12 @@ public class RefreshTokenService {
 		return refreshTokenRepository.deleteAllByMemberId(memberId);
 	}
 
+	/** 만료된 토큰을 지우고 지운 개수를 돌려준다. */
+	@Transactional
+	public int deleteExpired() {
+		return refreshTokenRepository.deleteAllExpired(LocalDateTime.now());
+	}
+
 	private BusinessException rejectReused(Member member) {
 		int deleted = deleteAll(member.getId());
 		log.warn("폐기된 Refresh Token이 다시 와서 회원의 토큰을 모두 지웠습니다. (memberId={}, {}개)", member.getId(), deleted);
