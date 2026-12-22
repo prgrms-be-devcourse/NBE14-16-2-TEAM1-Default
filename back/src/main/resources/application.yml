@@ -29,6 +29,10 @@ spring:
     multipart:
       enabled: false
 
+  mvc:
+    # DevTools가 켜는 예외 로그를 끈다. 검증 실패 로그에 입력한 비밀번호 원문이 남기 때문이다
+    log-resolved-exception: false
+
 server:
   error:
     include-stacktrace: never
