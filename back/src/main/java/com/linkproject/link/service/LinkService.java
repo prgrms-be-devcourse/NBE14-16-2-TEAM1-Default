@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -27,6 +28,7 @@ import com.linkproject.link.dto.LinkSummary;
 import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.entity.Link;
 import com.linkproject.link.entity.LinkSource;
+import com.linkproject.link.event.LinkCreatedEvent;
 import com.linkproject.link.exception.LinkErrorCode;
 import com.linkproject.link.repository.LinkRepository;
 import com.linkproject.link.util.UrlNormalizer;
@@ -47,6 +49,7 @@ public class LinkService {
 
 	private final LinkRepository linkRepository;
 	private final CollectionService collectionService;
+	private final ApplicationEventPublisher eventPublisher;
 
 	/** 링크 추가 (LINK-01). 서랍을 고르지 않으면 미분류 서랍에 저장한다. */
 	@Transactional
@@ -62,11 +65,14 @@ public class LinkService {
 
 		Link link = Link.create(collection.getMember(), collection, request.url(), urlHash,
 			request.title(), request.memo(), LinkSource.MANUAL);
+		Link saved;
 		try {
-			return LinkDetailResponse.from(linkRepository.saveAndFlush(link), LocalDate.now());
+			saved = linkRepository.saveAndFlush(link);
 		} catch (DataIntegrityViolationException exception) {
 			throw translateDuplicateUrl(exception);
 		}
+		eventPublisher.publishEvent(new LinkCreatedEvent(saved.getId(), memberId));
+		return LinkDetailResponse.from(saved, LocalDate.now());
 	}
 
 	/** 서랍의 링크 목록 (LINK-02). 남의 서랍이면 40420, 허용하지 않은 정렬이면 40000. */

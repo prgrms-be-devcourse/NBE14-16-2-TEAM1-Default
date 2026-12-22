@@ -102,4 +102,9 @@ public class CollectionService {
 		return collectionRepository.findByIdAndMemberId(collectionId, memberId)
 				.orElseThrow(() -> new BusinessException(CollectionErrorCode.COLLECTION_NOT_FOUND));
 	}
+
+	/** 내 서랍 이름 전체. 자동 보강(#38)이 추천 서랍 후보로 LLM에 넘긴다. */
+	public List<String> getMyCollectionNames(Long memberId) {
+		return collectionRepository.findNamesByMemberId(memberId);
+	}
 }

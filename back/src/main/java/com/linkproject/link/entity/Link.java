@@ -217,6 +217,39 @@ public class Link extends BaseTimeEntity {
 		this.suggestedCollectionName = null;
 	}
 
+	/** 사용자가 제목을 비워 저장해서 URL이 제목으로 들어가 있는지. 자동 보강은 이때만 제목을 바꾼다 (F-AI-01). */
+	public boolean hasDefaultTitle() {
+		return title.equals(titleOrUrl(null, url));
+	}
+
+	/**
+	 * 자동 보강 성공 (F-AI-01). 상태를 DONE으로 바꾸고 이전 실패 사유를 지운다.
+	 * 서랍은 옮기지 않고 추천 이름만 저장한다 (D-03).
+	 *
+	 * @param newTitle      바꿀 제목. null이면 제목을 그대로 둔다 (사용자가 넣은 제목은 덮어쓰지 않는다)
+	 * @param newSummary    3줄 요약
+	 * @param suggestedName 추천 서랍 이름. 없으면 null
+	 */
+	public void completeEnrich(String newTitle, String newSummary, String suggestedName) {
+		if (newTitle != null && !newTitle.isBlank()) {
+			this.title = cut(newTitle.strip(), TITLE_MAX_LENGTH);
+		}
+		this.summary = cut(newSummary, SUMMARY_MAX_LENGTH);
+		this.suggestedCollectionName = cut(suggestedName, Collection.NAME_MAX_LENGTH);
+		this.enrichStatus = EnrichStatus.DONE;
+		this.enrichError = null;
+	}
+
+	/** 자동 보강 실패. 링크는 그대로 두고 상태와 사유만 남긴다. */
+	public void failEnrich(String reason) {
+		this.enrichStatus = EnrichStatus.FAILED;
+		this.enrichError = cut(reason, ENRICH_ERROR_MAX_LENGTH);
+	}
+
+	private static String cut(String value, int maxLength) {
+		return value != null && value.length() > maxLength ? value.substring(0, maxLength) : value;
+	}
+
 	private static String titleOrUrl(String title, String url) {
 		if (title != null && !title.isBlank()) {
 			return title.strip();
