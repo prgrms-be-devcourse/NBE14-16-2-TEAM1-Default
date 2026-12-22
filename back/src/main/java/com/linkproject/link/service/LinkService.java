@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -114,8 +115,32 @@ public class LinkService {
 			linkRepository.flush();
 		} catch (DataIntegrityViolationException exception) {
 			throw translateDuplicateUrl(exception);
+		} catch (ObjectOptimisticLockingFailureException exception) {
+			// 수정하는 사이 다른 요청이 링크를 지웠다
+			throw new BusinessException(LinkErrorCode.LINK_NOT_FOUND);
 		}
 		return LinkDetailResponse.from(link, LocalDate.now());
+	}
+
+	/** 링크 삭제 (LINK-05). 휴지통 없이 바로 지운다. 없거나 남의 링크면 40430. */
+	@Transactional
+	public void delete(Long memberId, Long linkId) {
+		deleteLinks(List.of(findMyLink(memberId, linkId)));
+		try {
+			linkRepository.flush();
+		} catch (ObjectOptimisticLockingFailureException exception) {
+			// 같은 링크를 동시에 지우면 늦은 요청은 0건을 지운다. 이미 지워진 링크이므로 404로 응답한다
+			throw new BusinessException(LinkErrorCode.LINK_NOT_FOUND);
+		}
+	}
+
+	/**
+	 * 링크를 지운다. 일괄 삭제(#25)·서랍 삭제(#23)·탈퇴(#31)도 이 메서드로 지운다.
+	 * 알림·브리핑 연결 삭제와 할 일의 링크 연결 끊기(기능 명세 7-4)는 그 테이블이 생기는 이슈에서 여기에 붙인다.
+	 */
+	@Transactional
+	public void deleteLinks(List<Link> links) {
+		linkRepository.deleteAll(links);
 	}
 
 	/** 자동 보강(#38)이 읽을 링크 URL. 그사이 링크가 삭제되었으면 비어 있다. */

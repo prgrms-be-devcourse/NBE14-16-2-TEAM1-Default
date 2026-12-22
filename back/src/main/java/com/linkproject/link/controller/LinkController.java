@@ -2,6 +2,7 @@ package com.linkproject.link.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -80,5 +81,18 @@ public class LinkController {
 		@PathVariable Long linkId, @Valid @RequestBody LinkUpdateRequest request) {
 		LinkDetailResponse response = linkService.update(member.memberId(), linkId, request);
 		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	@Operation(summary = "링크 삭제 (LINK-05)", description = "휴지통 없이 바로 지운다. 없거나 남의 링크면 404.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "삭제 성공",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":200,\"message\":null,\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없거나 남의 링크",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40430,\"message\":\"링크를 찾을 수 없습니다.\",\"content\":null}")))
+	@DeleteMapping("/{linkId}")
+	public ResponseEntity<ApiResponse<Void>> delete(@LoginMember AuthMember member, @PathVariable Long linkId) {
+		linkService.delete(member.memberId(), linkId);
+		return ResponseEntity.ok(ApiResponse.ok());
 	}
 }
