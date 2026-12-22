@@ -22,7 +22,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-@Tag(name = "인증", description = "회원가입·로그인·토큰 재발급·로그아웃")
+@Tag(name = "Auth", description = "회원가입·로그인·토큰 재발급·로그아웃")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/auth")
