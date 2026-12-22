@@ -83,7 +83,7 @@ public class SpringDocConfig {
 					if (tokenRequired) {
 						operation.setSecurity(List.of(new SecurityRequirement().addList(BEARER_AUTH)));
 					}
-					CommonErrorResponses.addTo(operation, tokenRequired);
+					CommonErrorResponses.addTo(operation, tokenRequired, openApi.getComponents());
 				});
 			});
 		};

@@ -8,12 +8,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 /** Swagger 문서(/v3/api-docs)에 공통 설정이 들어가는지 확인한다. */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(SpringDocConfigTest.TestController.class)
 class SpringDocConfigTest {
 
 	@Autowired
@@ -86,5 +95,45 @@ class SpringDocConfigTest {
 			.andExpect(jsonPath(unauthorized + "['40100 로그인이 필요합니다.'].value").value(Matchers.hasKey("content")))
 			.andExpect(jsonPath("$.components.responses.InvalidInput.content['application/json']"
 				+ ".examples[*].value.content.fieldErrors[0].reason").exists());
+	}
+
+	@Test
+	void Controller에_직접_적은_상태에도_빠진_공통_예시를_추가한다() throws Exception {
+		String responses = "$.paths['/test/declared-errors'].patch.responses";
+		String json = ".content['application/json']";
+
+		apiDocs()
+			.andExpect(jsonPath(responses + "['400'].description").value("잘못된 URL"))
+			.andExpect(jsonPath(responses + "['400']" + json + ".examples[*].value.code")
+				.value(Matchers.contains(40030, 40000)))
+			.andExpect(jsonPath(responses + "['400']" + json + ".examples['40030 올바른 URL이 아닙니다.']").exists())
+			.andExpect(jsonPath(responses + "['403']" + json + ".examples[*].value.code")
+				.value(Matchers.contains(40300, 40315)))
+			// example과 examples는 함께 쓸 수 없다 (OpenAPI 규칙)
+			.andExpect(jsonPath(responses + "['400']" + json).value(Matchers.not(Matchers.hasKey("example"))));
+	}
+
+	@Test
+	void 공통_예시를_이미_적었으면_중복해서_추가하지_않는다() throws Exception {
+		String badRequest = "$.paths['/api/auth/signup'].post.responses['400'].content['*/*']";
+
+		apiDocs()
+			.andExpect(jsonPath(badRequest + ".example.code").value(40000))
+			.andExpect(jsonPath(badRequest + ".examples").doesNotExist());
+	}
+
+	@RestController
+	static class TestController {
+
+		@ApiResponse(responseCode = "400", description = "잘못된 URL",
+			content = @Content(mediaType = "application/json", examples = @ExampleObject(
+				value = "{\"code\":40030,\"message\":\"올바른 URL이 아닙니다.\",\"content\":null}")))
+		@ApiResponse(responseCode = "403", description = "권한 없음",
+			content = @Content(mediaType = "application/json", examples = @ExampleObject(
+				value = "{\"code\":40300,\"message\":\"접근 권한이 없습니다.\",\"content\":null}")))
+		@PatchMapping("/test/declared-errors")
+		String declaredErrors(@RequestBody String body) {
+			return body;
+		}
 	}
 }
