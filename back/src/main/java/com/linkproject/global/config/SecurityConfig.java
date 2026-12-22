@@ -1,5 +1,7 @@
 package com.linkproject.global.config;
 
+import java.util.List;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -32,15 +34,14 @@ import jakarta.servlet.DispatcherType;
 @EnableWebSecurity
 public class SecurityConfig {
 
-	/** 인증 없이 열어 두는 경로: 회원가입, 로그인, Swagger UI, API 문서, H2 콘솔(local) */
-	private static final String[] PUBLIC_PATHS = {
+	/** 인증 없이 열어 두는 경로: 회원가입, 로그인, Swagger UI, API 문서, H2 콘솔(local). Swagger의 자물쇠 표시도 이 값을 따른다. */
+	static final List<String> PUBLIC_PATHS = List.of(
 		"/api/auth/signup",
 		"/api/auth/login",
 		"/swagger-ui.html",
 		"/swagger-ui/**",
 		"/v3/api-docs/**",
-		"/h2-console/**"
-	};
+		"/h2-console/**");
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtTokenProvider jwtTokenProvider,
@@ -56,7 +57,7 @@ public class SecurityConfig {
 				.headers(headers -> headers.frameOptions(frameOptions -> frameOptions.sameOrigin()))
 				.authorizeHttpRequests(auth -> auth
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-						.requestMatchers(PUBLIC_PATHS).permitAll()
+						.requestMatchers(PUBLIC_PATHS.toArray(String[]::new)).permitAll()
 						.anyRequest().authenticated())
 				.exceptionHandling(exceptions -> exceptions
 						.authenticationEntryPoint(authenticationEntryPoint)
