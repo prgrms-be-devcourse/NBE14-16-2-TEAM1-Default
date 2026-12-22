@@ -33,4 +33,20 @@ class SpringDocConfigTest {
 		apiDocs().andExpect(jsonPath("$.tags[*].name").value(Matchers.contains("Auth", "Member", "Collection", "Link",
 			"Reminder", "Todo", "Agent", "Briefing", "Admin")));
 	}
+
+	@Test
+	void Bearer_인증_스키마가_등록된다() throws Exception {
+		apiDocs()
+			.andExpect(jsonPath("$.components.securitySchemes.bearerAuth.type").value("http"))
+			.andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"));
+	}
+
+	@Test
+	void 토큰이_필요한_API에만_자물쇠가_표시된다() throws Exception {
+		apiDocs()
+			.andExpect(jsonPath("$.paths['/api/links'].post.security[0].bearerAuth").exists())
+			.andExpect(jsonPath("$.paths['/api/links/{linkId}'].get.security[0].bearerAuth").exists())
+			.andExpect(jsonPath("$.paths['/api/auth/signup'].post.security").doesNotExist())
+			.andExpect(jsonPath("$.paths['/api/auth/login'].post.security").doesNotExist());
+	}
 }
