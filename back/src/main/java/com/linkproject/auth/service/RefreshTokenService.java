@@ -50,6 +50,8 @@ public class RefreshTokenService {
 	 * <p>이미 폐기한 토큰이 다시 오면 탈취로 보고 그 회원의 토큰을 모두 지운다 (D-12). 폐기만 하면 다른 기기에 남은 토큰도
 	 * "폐기된 토큰"이 되어, 회원이 다시 로그인한 뒤 그 기기가 재발급을 요청할 때 새 로그인까지 끊긴다.
 	 *
+	 * <p>회원 행을 잠근 뒤에 상태를 확인하므로, 재발급하는 동안 정지되거나 토큰이 지워져도 새 토큰이 남지 않는다.
+	 *
 	 * <p>예외를 던져도 토큰 삭제는 커밋돼야 하므로 BusinessException에는 롤백하지 않는다.
 	 */
 	@Transactional(noRollbackFor = BusinessException.class)
@@ -60,7 +62,8 @@ public class RefreshTokenService {
 			.filter(found -> !found.isExpired(now))
 			.orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN));
 
-		Member member = current.getMember();
+		Member member = refreshTokenRepository.findMemberForUpdate(current.getMember().getId())
+			.orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN));
 		if (current.getRevokedAt() != null) {
 			throw rejectReused(member);
 		}
@@ -81,6 +84,7 @@ public class RefreshTokenService {
 	/** 그 회원의 토큰을 모두 지운다. 모든 기기에서 다시 로그인해야 한다. */
 	@Transactional
 	public int deleteAll(Long memberId) {
+		refreshTokenRepository.findMemberForUpdate(memberId);
 		return refreshTokenRepository.deleteAllByMemberId(memberId);
 	}
 

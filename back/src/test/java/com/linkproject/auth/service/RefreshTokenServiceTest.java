@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.linkproject.auth.entity.RefreshToken;
 import com.linkproject.auth.exception.AuthErrorCode;
@@ -29,6 +30,8 @@ import com.linkproject.global.error.ErrorCode;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.MemberStatus;
 import com.linkproject.member.repository.MemberRepository;
+
+import jakarta.persistence.EntityManager;
 
 /** 롤백과 동시 요청까지 확인하려고 테스트에 @Transactional을 붙이지 않는다. */
 @SpringBootTest
@@ -48,6 +51,12 @@ class RefreshTokenServiceTest {
 
 	@Autowired
 	private MemberRepository memberRepository;
+
+	@Autowired
+	private TransactionTemplate transactionTemplate;
+
+	@Autowired
+	private EntityManager entityManager;
 
 	private Member member;
 
@@ -189,12 +198,7 @@ class RefreshTokenServiceTest {
 		CyclicBarrier barrier = new CyclicBarrier(2);
 		Callable<ErrorCode> request = () -> {
 			barrier.await();
-			try {
-				authService.refresh(token);
-				return null;
-			} catch (BusinessException exception) {
-				return exception.getErrorCode();
-			}
+			return refreshAndGetError(token);
 		};
 
 		List<ErrorCode> results = new ArrayList<>();
@@ -206,6 +210,68 @@ class RefreshTokenServiceTest {
 
 		assertThat(results).containsExactlyInAnyOrder(null, AuthErrorCode.REFRESH_TOKEN_REUSED);
 		assertThat(refreshTokenRepository.count()).isZero();
+	}
+
+	/** 재발급이 커밋되기 전에 재사용을 감지하면, 그 재발급으로 만든 새 토큰까지 지워야 한다 (PR #85 리뷰). */
+	@Test
+	void 재발급_중에_재사용을_감지하면_방금_만든_토큰까지_지운다() throws Exception {
+		String used = refreshTokenService.issue(member);
+		String current = authService.refresh(used).refreshToken();
+
+		ErrorCode result = refreshWhile(() -> authService.refresh(current), used);
+
+		assertThat(result).isEqualTo(AuthErrorCode.REFRESH_TOKEN_REUSED);
+		assertThat(refreshTokenRepository.count()).isZero();
+	}
+
+	@Test
+	void 재발급_중에_토큰이_지워지면_재사용이_아니라_INVALID_REFRESH_TOKEN이다() throws Exception {
+		String token = refreshTokenService.issue(member);
+
+		ErrorCode result = refreshWhile(() -> refreshTokenService.deleteAll(member.getId()), token);
+
+		assertThat(result).isEqualTo(AuthErrorCode.INVALID_REFRESH_TOKEN);
+	}
+
+	@Test
+	void 재발급_중에_정지되면_새_토큰을_주지_않는다() throws Exception {
+		String token = refreshTokenService.issue(member);
+
+		ErrorCode result = refreshWhile(() -> changeStatus(MemberStatus.SUSPENDED), token);
+
+		assertThat(result).isEqualTo(AuthErrorCode.USER_SUSPENDED);
+		assertThat(refreshTokenRepository.count()).isEqualTo(1);
+	}
+
+	/** action을 실행하고 커밋하기 전에 다른 스레드에서 재발급을 요청한다. 재발급의 에러 코드를 돌려준다 (성공이면 null). */
+	private ErrorCode refreshWhile(Runnable action, String token) throws Exception {
+		try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+			Future<ErrorCode> result = transactionTemplate.execute(status -> {
+				action.run();
+				entityManager.flush();
+				Future<ErrorCode> future = executor.submit(() -> refreshAndGetError(token));
+				sleep(); // 재발급이 커밋을 기다리는 지점까지 가게 한다
+				return future;
+			});
+			return result.get();
+		}
+	}
+
+	private static void sleep() {
+		try {
+			Thread.sleep(300);
+		} catch (InterruptedException exception) {
+			throw new IllegalStateException(exception);
+		}
+	}
+
+	private ErrorCode refreshAndGetError(String token) {
+		try {
+			authService.refresh(token);
+			return null;
+		} catch (BusinessException exception) {
+			return exception.getErrorCode();
+		}
 	}
 
 	private RefreshToken saveExpired(String token) {
