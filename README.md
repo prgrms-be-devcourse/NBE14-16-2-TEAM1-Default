@@ -166,6 +166,22 @@ mockMvc.perform(get("/api/links/1").with(authentication(auth)));
 
 - 비밀번호는 `PasswordEncoder`(BCrypt) 빈으로 해시한다.
 
+**Swagger** — http://localhost:8080/swagger-ui.html
+
+1. `Auth`의 회원가입, 로그인을 차례로 실행한다 (Try it out → Execute).
+2. 로그인 응답의 `accessToken` 값을 복사한다.
+3. 오른쪽 위 **Authorize**에 토큰만 붙여 넣는다. `Bearer `는 자동으로 붙는다.
+4. 자물쇠가 있는 API를 실행한다. 401(40101)이 나오면 토큰이 만료된 것이므로 다시 로그인한다.
+
+API를 만들 때 자물쇠와 아래 응답은 자동으로 붙으므로 Controller에 적지 않는다. 같은 HTTP 상태를 직접 적으면 그 내용이 대신 나온다.
+
+| 자동으로 붙는 응답 | 대상 |
+|---|---|
+| 400 (40000) | 요청 본문이 있는 API |
+| 401 (40100·40101·40102), 403 (40315) | `PUBLIC_PATHS`에 없는 API |
+
+직접 적는 것은 `@Tag`, `@Operation(summary)`, 도메인 에러(404·409 등)의 예시다. `@Tag` 이름은 Auth, Member, Collection, Link, Reminder, Todo, Agent, Briefing, Admin 중에서 쓴다. (`SpringDocConfig`)
+
 ## 브랜치·협업 규칙
 
 팀 노션의 "깃 컨벤션"과 "협업 규칙"을 따른다.
