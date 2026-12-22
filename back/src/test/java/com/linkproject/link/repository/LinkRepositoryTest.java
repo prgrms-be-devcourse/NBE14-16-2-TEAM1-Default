@@ -8,13 +8,11 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.repository.CollectionRepository;
-import com.linkproject.global.config.JpaAuditingConfig;
+import com.linkproject.global.support.RepositoryTest;
 import com.linkproject.link.entity.EnrichStatus;
 import com.linkproject.link.entity.Link;
 import com.linkproject.link.entity.LinkSource;
@@ -25,8 +23,7 @@ import com.linkproject.member.repository.MemberRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 
-@DataJpaTest
-@Import(JpaAuditingConfig.class)
+@RepositoryTest
 class LinkRepositoryTest {
 
 	@Autowired
