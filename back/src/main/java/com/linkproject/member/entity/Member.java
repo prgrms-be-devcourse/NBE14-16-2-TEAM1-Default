@@ -2,6 +2,7 @@ package com.linkproject.member.entity;
 
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -23,8 +24,12 @@ import lombok.NoArgsConstructor;
  * 회원. 컬럼과 제약은 ERD v3.2 member를 따른다.
  *
  * <p>객체는 {@link #create}로만 만든다. 역할(USER)과 상태(ACTIVE) 기본값을 한곳에서 정한다.
+ *
+ * <p>수정할 때는 바뀐 컬럼만 UPDATE한다 ({@code @DynamicUpdate}). 토큰을 재발급하며 마지막 로그인 시각을 저장할 때,
+ * 동시에 바뀐 상태(정지)·비밀번호·닉네임을 이전 값으로 덮어쓰지 않는다.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "member")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

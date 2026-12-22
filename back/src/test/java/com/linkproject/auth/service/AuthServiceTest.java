@@ -21,6 +21,8 @@ import com.linkproject.member.entity.MemberStatus;
 import com.linkproject.member.repository.MemberRepository;
 import com.linkproject.member.service.MemberService;
 
+import jakarta.persistence.EntityManager;
+
 @SpringBootTest
 @Transactional
 class AuthServiceTest {
@@ -39,6 +41,9 @@ class AuthServiceTest {
 
 	@Autowired
 	private JwtTokenProvider jwtTokenProvider;
+
+	@Autowired
+	private EntityManager entityManager;
 
 	private Member member;
 
@@ -92,6 +97,31 @@ class AuthServiceTest {
 		ReflectionTestUtils.setField(member, "status", MemberStatus.WITHDRAWN);
 
 		assertLoginFails(EMAIL, PASSWORD, AuthErrorCode.INVALID_CREDENTIALS);
+	}
+
+	/** 회원을 읽어 둔 뒤 다른 요청이 회원 정보를 바꾸고 먼저 저장한 상황 (PR #85 리뷰). */
+	@Test
+	void 로그인과_재발급은_다른_요청이_바꾼_회원_정보를_덮어쓰지_않는다() {
+		String refreshToken = authService.login(EMAIL, PASSWORD).refreshToken();
+		entityManager.flush();
+		entityManager.createNativeQuery("update member set status = 'SUSPENDED', nickname = '새닉네임' where id = :id")
+			.setParameter("id", member.getId())
+			.executeUpdate();
+
+		authService.login(EMAIL, PASSWORD);
+		entityManager.flush();
+		assertChangedByOtherRequest();
+
+		authService.refresh(refreshToken);
+		entityManager.flush();
+		assertChangedByOtherRequest();
+	}
+
+	private void assertChangedByOtherRequest() {
+		Object[] row = (Object[])entityManager.createNativeQuery("select status, nickname from member where id = :id")
+			.setParameter("id", member.getId())
+			.getSingleResult();
+		assertThat(row).containsExactly("SUSPENDED", "새닉네임");
 	}
 
 	private void assertLoginFails(String email, String password, ErrorCode expected) {
