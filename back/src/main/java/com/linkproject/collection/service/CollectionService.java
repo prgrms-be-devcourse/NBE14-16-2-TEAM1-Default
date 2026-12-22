@@ -1,8 +1,15 @@
 package com.linkproject.collection.service;
 
+import java.util.List;
+import java.util.Locale;
+
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.linkproject.collection.dto.CollectionCreateRequest;
+import com.linkproject.collection.dto.CollectionResponse;
 import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.exception.CollectionErrorCode;
 import com.linkproject.collection.repository.CollectionRepository;
@@ -34,6 +41,51 @@ public class CollectionService {
 		return collectionRepository.findDefaultByMemberId(member.getId())
 				.orElseGet(() -> collectionRepository.save(Collection.createDefault(member)))
 				.getId();
+	}
+
+	/**
+	 * 서랍 만들기 (COL-01). 이름은 요청에서 앞뒤 공백을 지운 값이고, 대소문자는 구분한다 (D-17).
+	 *
+	 * <p>미분류를 포함한 내 서랍 중 같은 이름이 있으면 409 DUPLICATE_COLLECTION_NAME.
+	 * 동시에 같은 이름으로 두 번 요청해 미리 확인을 지나쳐도, DB 유니크 제약(회원·이름)에 걸리면 같은 409로 바꾼다.
+ * 다른 제약 위반은 이름 중복이 아니므로 바꾸지 않고 그대로 던진다.
+	 * 회원은 기본 서랍에서 꺼내 쓴다 (회원 Repository를 직접 쓰지 않기 위해서, 기본 서랍은 가입 때 반드시 생긴다).
+	 */
+	@Transactional
+	public CollectionResponse create(Long memberId, CollectionCreateRequest request) {
+		if (collectionRepository.existsByMemberIdAndName(memberId, request.name())) {
+			throw new BusinessException(CollectionErrorCode.DUPLICATE_COLLECTION_NAME);
+		}
+		Member member = getDefaultCollection(memberId).getMember();
+		try {
+			Collection saved = collectionRepository.saveAndFlush(Collection.create(member, request.name()));
+			return CollectionResponse.from(saved);
+		} catch (DataIntegrityViolationException exception) {
+			if (isDuplicateName(exception)) {
+				throw new BusinessException(CollectionErrorCode.DUPLICATE_COLLECTION_NAME);
+			}
+			throw exception;
+		}
+	}
+
+	/**
+	 * 회원·이름 유니크 제약에 걸린 예외인지 확인한다.
+	 * DB마다 제약 이름 앞뒤에 스키마·테이블 이름이나 대문자 표기가 붙어서, 대소문자 없이 포함 여부로 본다.
+	 */
+	static boolean isDuplicateName(DataIntegrityViolationException exception) {
+		for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+			if (cause instanceof ConstraintViolationException violation && violation.getConstraintName() != null) {
+				return violation.getConstraintName().toLowerCase(Locale.ROOT).contains(Collection.UK_MEMBER_NAME);
+			}
+		}
+		return false;
+	}
+
+	/** 내 서랍 목록 (COL-02). 미분류가 맨 위, 나머지는 최근 생성순. 페이징 없음. */
+	public List<CollectionResponse> getMyCollections(Long memberId) {
+		return collectionRepository.findAllByMemberIdOrderByDefaultFirst(memberId).stream()
+				.map(CollectionResponse::from)
+				.toList();
 	}
 
 	/**

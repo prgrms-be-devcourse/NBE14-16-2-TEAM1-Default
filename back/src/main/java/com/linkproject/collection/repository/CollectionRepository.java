@@ -1,5 +1,6 @@
 package com.linkproject.collection.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,4 +18,13 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 	/** 남의 서랍은 조회되지 않게 회원 ID를 함께 조건으로 건다. */
 	@Query("select c from Collection c where c.id = :id and c.member.id = :memberId")
 	Optional<Collection> findByIdAndMemberId(@Param("id") Long id, @Param("memberId") Long memberId);
+
+	/** 내 서랍 중 같은 이름이 있는지. 이름은 대소문자를 구분해 그대로 비교한다 (D-17). */
+	@Query("select count(c) > 0 from Collection c where c.member.id = :memberId and c.name = :name")
+	boolean existsByMemberIdAndName(@Param("memberId") Long memberId, @Param("name") String name);
+
+	/** 내 서랍 전체. 기본 서랍이 맨 위, 나머지는 최근 생성순 (같은 시각이면 나중에 만든 것이 위). */
+	@Query("select c from Collection c where c.member.id = :memberId "
+			+ "order by c.isDefault desc, c.createdAt desc, c.id desc")
+	List<Collection> findAllByMemberIdOrderByDefaultFirst(@Param("memberId") Long memberId);
 }

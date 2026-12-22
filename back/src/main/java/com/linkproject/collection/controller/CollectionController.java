@@ -1,0 +1,58 @@
+package com.linkproject.collection.controller;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.linkproject.collection.dto.CollectionCreateRequest;
+import com.linkproject.collection.dto.CollectionResponse;
+import com.linkproject.collection.service.CollectionService;
+import com.linkproject.global.response.ApiResponse;
+import com.linkproject.global.security.AuthMember;
+import com.linkproject.global.security.LoginMember;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+/** 서랍 API. 주소가 /api/collections로 시작한다. */
+@Tag(name = "Collection", description = "서랍 생성·조회·이름 변경·삭제")
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/collections")
+public class CollectionController {
+
+	private final CollectionService collectionService;
+
+	@Operation(summary = "서랍 만들기 (COL-01)",
+			description = "이름은 앞뒤 공백을 지운 뒤 1~20자, 대소문자를 구분한다. 내 서랍 중 같은 이름이 있으면 409.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "생성 성공")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "이름이 비었거나 20자 초과",
+			content = @Content(mediaType = "application/json", examples = @ExampleObject(value = """
+					{"code":40000,"message":"입력값이 올바르지 않습니다.",\
+					"content":{"fieldErrors":[{"field":"name","reason":"서랍 이름을 입력해 주세요."}]}}""")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "같은 이름의 서랍이 있음",
+			content = @Content(mediaType = "application/json", examples = @ExampleObject(
+					value = "{\"code\":40920,\"message\":\"이미 같은 이름의 저장소가 있습니다.\",\"content\":null}")))
+	@PostMapping
+	public ResponseEntity<ApiResponse<CollectionResponse>> create(@LoginMember AuthMember member,
+			@Valid @RequestBody CollectionCreateRequest request) {
+		CollectionResponse response = collectionService.create(member.memberId(), request);
+		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
+	}
+
+	@Operation(summary = "내 서랍 목록 (COL-02)", description = "미분류 서랍이 맨 위, 나머지는 최근 생성순. 페이징 없음.")
+	@GetMapping
+	public ResponseEntity<ApiResponse<List<CollectionResponse>>> getMyCollections(@LoginMember AuthMember member) {
+		return ResponseEntity.ok(ApiResponse.ok(collectionService.getMyCollections(member.memberId())));
+	}
+}
