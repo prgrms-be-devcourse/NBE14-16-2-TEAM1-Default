@@ -1,6 +1,7 @@
 package com.linkproject.link.service;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.data.domain.Page;
@@ -14,6 +15,8 @@ import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.global.error.CommonErrorCode;
+import com.linkproject.global.error.FieldErrorsContent;
+import com.linkproject.global.error.FieldErrorsContent.FieldErrorItem;
 import com.linkproject.global.response.PageResponse;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkDetailResponse;
@@ -33,6 +36,10 @@ public class LinkService {
 
 	/** 목록 정렬은 최신순·오래된순·이름순만 허용한다 (LINK-02). */
 	private static final Set<String> ALLOWED_SORTS = Set.of("createdAt,DESC", "createdAt,ASC", "title,ASC");
+
+	/** 허용하지 않은 정렬로 요청했을 때 fieldErrors에 담는 내용. */
+	private static final FieldErrorsContent INVALID_SORT = new FieldErrorsContent(List.of(
+		new FieldErrorItem("sort", "정렬은 createdAt,desc·createdAt,asc·title,asc 중 하나만 사용할 수 있습니다.")));
 
 	private final LinkRepository linkRepository;
 	private final CollectionService collectionService;
@@ -65,6 +72,13 @@ public class LinkService {
 		return PageResponse.from(links, link -> LinkSummary.from(link, today));
 	}
 
+	/** 링크 상세 (LINK-03). 없거나 남의 링크면 40430. 상세를 볼 때 읽음 처리(D-18)는 이 메서드에 넣는다. */
+	public LinkDetailResponse getLink(Long memberId, Long linkId) {
+		Link link = linkRepository.findByIdAndMemberId(linkId, memberId)
+			.orElseThrow(() -> new BusinessException(LinkErrorCode.LINK_NOT_FOUND));
+		return LinkDetailResponse.from(link, LocalDate.now());
+	}
+
 	/**
 	 * 정렬 값이 같은 링크(같은 제목·같은 생성 시각)의 순서를 id로 고정한다.
 	 * 그래야 페이지를 넘길 때 같은 링크가 겹치거나 빠지지 않는다. 방향은 첫 정렬과 같게 한다.
@@ -78,7 +92,7 @@ public class LinkService {
 	private void validateSort(Sort sort) {
 		for (Sort.Order order : sort) {
 			if (!ALLOWED_SORTS.contains(order.getProperty() + "," + order.getDirection().name())) {
-				throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+				throw new BusinessException(CommonErrorCode.INVALID_INPUT, INVALID_SORT);
 			}
 		}
 	}

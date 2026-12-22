@@ -1,6 +1,7 @@
 package com.linkproject.link.controller;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,11 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
 import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.global.security.AuthMember;
+import com.linkproject.link.dto.LinkCreateRequest;
+import com.linkproject.link.service.LinkService;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.Role;
 import com.linkproject.member.repository.MemberRepository;
 
-/** 이슈 #15: POST /api/links 응답 형식(201, code 200)과 입력값 검사. */
+/** 이슈 #15·#17: 링크 추가(201)·상세 조회(200)의 응답 형식과 에러 응답(400·404·409). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -37,11 +40,15 @@ class LinkControllerTest {
 	@Autowired
 	private CollectionRepository collectionRepository;
 
+	@Autowired
+	private LinkService linkService;
+
+	private Member me;
 	private UsernamePasswordAuthenticationToken login;
 
 	@BeforeEach
 	void setUp() {
-		Member me = memberRepository.save(Member.create("me@test.com", "{bcrypt}hash", "민지"));
+		me = memberRepository.save(Member.create("me@test.com", "{bcrypt}hash", "민지"));
 		collectionRepository.save(Collection.createDefault(me));
 
 		AuthMember authMember = new AuthMember(me.getId(), Role.USER);
@@ -73,7 +80,10 @@ class LinkControllerTest {
 		mockMvc.perform(post("/api/links").with(authentication(login))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"title\": \"제목만\"}"))
-			.andExpect(status().isBadRequest());
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000))
+			.andExpect(jsonPath("$.content.fieldErrors[0].field").value("url"))
+			.andExpect(jsonPath("$.content.fieldErrors[0].reason").value("URL을 입력해 주세요."));
 	}
 
 	@Test
@@ -84,5 +94,39 @@ class LinkControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(body))
 			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void 같은_서랍에_같은_URL이_있으면_409다() throws Exception {
+		linkService.create(me.getId(), new LinkCreateRequest("https://spring.io/blog", null, null, null));
+
+		mockMvc.perform(post("/api/links").with(authentication(login))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"url\": \"https://spring.io/blog\"}"))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value(40930))
+			.andExpect(jsonPath("$.message").value("이미 저장소에 저장된 URL입니다."));
+	}
+
+	@Test
+	void 내_링크를_상세_조회하면_200과_링크를_돌려준다() throws Exception {
+		Long linkId = linkService.create(me.getId(),
+			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", null, null)).linkId();
+
+		mockMvc.perform(get("/api/links/{linkId}", linkId).with(authentication(login)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content.linkId").value(linkId))
+			.andExpect(jsonPath("$.content.title").value("Spring Blog"))
+			.andExpect(jsonPath("$.content.overdue").value(false));
+	}
+
+	@Test
+	void 없는_링크를_상세_조회하면_404다() throws Exception {
+		mockMvc.perform(get("/api/links/{linkId}", 999_999L).with(authentication(login)))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40430))
+			.andExpect(jsonPath("$.message").value("링크를 찾을 수 없습니다."))
+			.andExpect(jsonPath("$.content").doesNotExist());
 	}
 }
