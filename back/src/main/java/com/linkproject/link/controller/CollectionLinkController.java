@@ -24,7 +24,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
 /** 서랍 안의 링크 API. 주소가 /api/collections/{collectionId}/links로 시작한다. */
-@Tag(name = "링크", description = "링크 추가·조회·수정·삭제")
+@Tag(name = "Link", description = "링크 추가·조회·수정·삭제")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/collections/{collectionId}/links")

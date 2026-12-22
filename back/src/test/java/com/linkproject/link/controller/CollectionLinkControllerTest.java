@@ -90,4 +90,14 @@ class CollectionLinkControllerTest {
 			.andExpect(jsonPath("$.content.items.length()").value(0))
 			.andExpect(jsonPath("$.content.totalElements").value(0));
 	}
+
+	@Test
+	void 허용하지_않은_정렬이면_400과_fieldErrors를_돌려준다() throws Exception {
+		mockMvc.perform(get("/api/collections/{collectionId}/links", collection.getId())
+				.with(authentication(login))
+				.param("sort", "url,desc"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000))
+			.andExpect(jsonPath("$.content.fieldErrors[0].field").value("sort"));
+	}
 }
