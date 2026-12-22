@@ -1,6 +1,5 @@
 package com.linkproject.global.config;
 
-import java.util.Arrays;
 import java.util.List;
 
 import org.springdoc.core.customizers.OpenApiCustomizer;
@@ -28,7 +27,7 @@ public class SpringDocConfig {
 
 	private static final String BEARER_AUTH = "bearerAuth";
 
-	private static final List<PathPattern> PUBLIC_PATH_PATTERNS = Arrays.stream(SecurityConfig.PUBLIC_PATHS)
+	private static final List<PathPattern> PUBLIC_PATH_PATTERNS = SecurityConfig.PUBLIC_PATHS.stream()
 		.map(PathPatternParser.defaultInstance::parse)
 		.toList();
 
