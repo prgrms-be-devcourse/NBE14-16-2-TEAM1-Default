@@ -74,7 +74,7 @@ public class LinkController {
 			value = "{\"code\":40430,\"message\":\"링크를 찾을 수 없습니다.\",\"content\":null}")))
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "같은 서랍에 같은 URL이 있음",
 		content = @Content(mediaType = "application/json", examples = @ExampleObject(
-			value = "{\"code\":40930,\"message\":\"이미 저장소에 저장된 URL입니다.\",\"content\":null}")))
+			value = "{\"code\":40930,\"message\":\"이미 서랍에 저장된 URL입니다.\",\"content\":null}")))
 	@PatchMapping("/{linkId}")
 	public ResponseEntity<ApiResponse<LinkDetailResponse>> update(@LoginMember AuthMember member,
 		@PathVariable Long linkId, @Valid @RequestBody LinkUpdateRequest request) {

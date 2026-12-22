@@ -1,11 +1,12 @@
 package com.linkproject.ai.enrich;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -19,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.linkproject.ai.client.LlmClient;
@@ -35,6 +37,7 @@ import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.link.dto.LinkCreateRequest;
+import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.entity.EnrichStatus;
 import com.linkproject.link.entity.Link;
 import com.linkproject.link.entity.LinkSource;
@@ -45,13 +48,17 @@ import com.linkproject.member.entity.Member;
 import com.linkproject.member.repository.MemberRepository;
 
 /**
- * 이슈 #38 완료 조건: 성공·페이지 실패·LLM 실패 흐름, 실패해도 링크는 남는다, 사용자가 넣은 제목은 덮어쓰지 않는다.
+ * 이슈 #38 완료 조건: 성공·페이지 실패·LLM 실패 흐름, 실패해도 링크는 남는다, 사용자가 넣은 제목은 덮어쓰지 않는다,
+ * URL을 바꾸면 다시 보강하고 옛 URL의 결과는 버린다.
  * 페이지와 LLM은 가짜로 바꾼다. 보강은 커밋된 데이터로 동작하므로 테스트 트랜잭션 없이 돌리고 끝나면 지운다.
  */
 @SpringBootTest
 class LinkEnrichServiceTest {
 
 	private static final String URL = "https://spring.io/blog";
+	private static final String NEW_URL = "https://kotlinlang.org/docs";
+	/** 비동기 보강을 기다리는 최대 시간. CI가 느려도 넉넉하게 잡는다. */
+	private static final long ASYNC_WAIT_MILLIS = 10_000;
 	private static final String ANSWER = """
 		{"title": "LLM 제목", "summary": "첫째 줄\\n둘째 줄\\n셋째 줄", "collection": "개발 공부"}
 		""";
@@ -61,6 +68,9 @@ class LinkEnrichServiceTest {
 
 	@MockitoBean
 	private LlmClient llmClient;
+
+	@MockitoSpyBean
+	private LinkEnrichListener linkEnrichListener;
 
 	@Autowired
 	private LinkEnrichService linkEnrichService;
@@ -85,12 +95,13 @@ class LinkEnrichServiceTest {
 
 	private Member me;
 	private Collection defaultCollection;
+	private Collection devCollection;
 
 	@BeforeEach
 	void setUp() {
 		me = memberRepository.save(Member.create("me@test.com", "{bcrypt}hash", "채운"));
 		defaultCollection = collectionRepository.save(Collection.createDefault(me));
-		collectionRepository.save(Collection.create(me, "개발 공부"));
+		devCollection = collectionRepository.save(Collection.create(me, "개발 공부"));
 		when(pageFetcher.fetch(anyString())).thenReturn(PageFetchResult.success("Spring Blog", "본문 내용"));
 		answer(ANSWER);
 	}
@@ -224,7 +235,7 @@ class LinkEnrichServiceTest {
 			status.setRollbackOnly();
 		});
 
-		verify(pageFetcher, after(500).never()).fetch(anyString());
+		verify(linkEnrichListener, never()).onEnrichRequested(any());
 		assertThat(linkRepository.count()).isZero();
 	}
 
@@ -234,15 +245,70 @@ class LinkEnrichServiceTest {
 
 		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, "제목", "메모", null)).linkId();
 
-		verify(pageFetcher, timeout(3000)).fetch(URL);
 		Link link = awaitLink(linkId, found -> found.getEnrichStatus() != EnrichStatus.PENDING);
 		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.FAILED);
 		assertThat(link.getTitle()).isEqualTo("제목");
 		assertThat(link.getMemo()).isEqualTo("메모");
 	}
 
+	@Test
+	void 추천_서랍이_지금_서랍과_같으면_추천하지_않는다() {
+		Long linkId = saveLink(devCollection, null);
+
+		linkEnrichService.enrich(linkId, me.getId());
+
+		Link link = linkRepository.findById(linkId).orElseThrow();
+		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.DONE);
+		assertThat(link.getSuggestedCollectionName()).isNull();
+	}
+
+	@Test
+	void 보강하는_사이_URL이_바뀌면_옛_URL의_결과는_버린다() {
+		Long linkId = saveLink(null);
+		when(pageFetcher.fetch(URL)).thenAnswer(invocation -> {
+			transactionTemplate.executeWithoutResult(status -> linkRepository.findById(linkId).orElseThrow()
+				.changeUrl(NEW_URL, UrlNormalizer.hash(NEW_URL)));
+			return PageFetchResult.success("Spring Blog", "본문 내용");
+		});
+
+		linkEnrichService.enrich(linkId, me.getId());
+
+		Link link = linkRepository.findById(linkId).orElseThrow();
+		assertThat(link.getUrl()).isEqualTo(NEW_URL);
+		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.PENDING);
+		assertThat(link.getSummary()).isNull();
+	}
+
+	@Test
+	void URL을_바꾸면_커밋_뒤_새_URL로_다시_보강한다() {
+		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null)).linkId();
+		awaitLink(linkId, found -> found.getEnrichStatus() == EnrichStatus.DONE);
+		when(pageFetcher.fetch(NEW_URL)).thenReturn(PageFetchResult.success("Kotlin Docs", "새 본문"));
+
+		linkService.update(me.getId(), linkId, new LinkUpdateRequest(NEW_URL, null, null));
+
+		verify(pageFetcher, timeout(ASYNC_WAIT_MILLIS)).fetch(NEW_URL);
+		Link link = awaitLink(linkId, found -> found.getEnrichStatus() == EnrichStatus.DONE);
+		assertThat(link.getUrl()).isEqualTo(NEW_URL);
+		assertThat(link.getSummary()).isEqualTo("첫째 줄\n둘째 줄\n셋째 줄");
+	}
+
+	@Test
+	void URL이_그대로면_다시_보강하지_않는다() {
+		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null)).linkId();
+
+		linkService.update(me.getId(), linkId, new LinkUpdateRequest("HTTPS://Spring.io/blog", "새 제목", null));
+
+		verify(linkEnrichListener, times(1)).onEnrichRequested(any());
+		awaitLink(linkId, found -> found.getEnrichStatus() != EnrichStatus.PENDING);
+	}
+
 	private Long saveLink(String title) {
-		return linkRepository.save(Link.create(me, defaultCollection, URL, UrlNormalizer.hash(URL), title, null,
+		return saveLink(defaultCollection, title);
+	}
+
+	private Long saveLink(Collection collection, String title) {
+		return linkRepository.save(Link.create(me, collection, URL, UrlNormalizer.hash(URL), title, null,
 			LinkSource.MANUAL)).getId();
 	}
 
@@ -257,9 +323,9 @@ class LinkEnrichServiceTest {
 		assertThat(link.getSummary()).isNull();
 	}
 
-	/** 비동기 보강이 끝날 때까지 최대 3초 기다린다. */
+	/** 비동기 보강이 끝날 때까지 기다린다. */
 	private Link awaitLink(Long linkId, Predicate<Link> done) {
-		long deadline = System.currentTimeMillis() + 3000;
+		long deadline = System.currentTimeMillis() + ASYNC_WAIT_MILLIS;
 		Link link = linkRepository.findById(linkId).orElseThrow();
 		while (!done.test(link) && System.currentTimeMillis() < deadline) {
 			try {

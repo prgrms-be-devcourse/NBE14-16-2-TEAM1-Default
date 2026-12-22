@@ -20,7 +20,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 서랍(저장소). ERD collection 테이블.
+ * 서랍. ERD collection 테이블.
  *
  * <ul>
  *   <li>UNIQUE (member_id, name): 미분류 서랍을 포함해 내 서랍끼리 이름 중복 불가. 다른 회원과는 같은 이름 허용</li>

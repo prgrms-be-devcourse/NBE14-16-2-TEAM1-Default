@@ -90,7 +90,7 @@ class CollectionControllerTest {
 		create("{\"name\": \"개발 공부\"}")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value(40920))
-				.andExpect(jsonPath("$.message").value("이미 같은 이름의 저장소가 있습니다."))
+				.andExpect(jsonPath("$.message").value("이미 같은 이름의 서랍이 있습니다."))
 				.andExpect(jsonPath("$.content").doesNotExist());
 	}
 

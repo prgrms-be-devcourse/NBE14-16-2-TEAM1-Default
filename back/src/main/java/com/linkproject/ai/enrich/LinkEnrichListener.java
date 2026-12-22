@@ -10,15 +10,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-import com.linkproject.link.event.LinkCreatedEvent;
+import com.linkproject.link.event.LinkEnrichRequestedEvent;
 
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 링크 저장 이벤트를 받아 자동 보강을 비동기로 시작한다 (F-AI-01).
+ * 링크 보강 요청 이벤트(새 링크 저장·URL 변경)를 받아 자동 보강을 비동기로 시작한다 (F-AI-01).
  *
  * <ul>
- *   <li>링크 저장 트랜잭션이 커밋된 뒤에만 실행한다. 저장이 롤백되면 보강하지 않는다</li>
+ *   <li>링크 저장·수정 트랜잭션이 커밋된 뒤에만 실행한다. 롤백되면 보강하지 않는다</li>
  *   <li>보강 전용 스레드 {@value #THREADS}개에서 돌린다. 앱 전체 {@code @EnableAsync}·기본 실행기를 바꾸지 않으려고
  *   이 클래스 안에 실행기를 둔다</li>
  *   <li>대기열({@value #QUEUE_CAPACITY}개)이 가득 차면 그 링크는 PENDING으로 남기고 로그만 남긴다.
@@ -46,7 +46,7 @@ public class LinkEnrichListener implements DisposableBean {
 	}
 
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-	public void onLinkCreated(LinkCreatedEvent event) {
+	public void onEnrichRequested(LinkEnrichRequestedEvent event) {
 		executor.execute(() -> linkEnrichService.enrich(event.linkId(), event.memberId()));
 	}
 
