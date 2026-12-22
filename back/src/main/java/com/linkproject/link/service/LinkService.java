@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -114,6 +115,9 @@ public class LinkService {
 			linkRepository.flush();
 		} catch (DataIntegrityViolationException exception) {
 			throw translateDuplicateUrl(exception);
+		} catch (ObjectOptimisticLockingFailureException exception) {
+			// 수정하는 사이 다른 요청이 링크를 지웠다
+			throw new BusinessException(LinkErrorCode.LINK_NOT_FOUND);
 		}
 		return LinkDetailResponse.from(link, LocalDate.now());
 	}
@@ -122,6 +126,12 @@ public class LinkService {
 	@Transactional
 	public void delete(Long memberId, Long linkId) {
 		deleteLinks(List.of(findMyLink(memberId, linkId)));
+		try {
+			linkRepository.flush();
+		} catch (ObjectOptimisticLockingFailureException exception) {
+			// 같은 링크를 동시에 지우면 늦은 요청은 0건을 지운다. 이미 지워진 링크이므로 404로 응답한다
+			throw new BusinessException(LinkErrorCode.LINK_NOT_FOUND);
+		}
 	}
 
 	/**

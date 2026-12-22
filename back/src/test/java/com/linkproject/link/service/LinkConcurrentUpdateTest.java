@@ -8,6 +8,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 
 import java.sql.SQLException;
+import java.util.Optional;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -119,6 +120,33 @@ class LinkConcurrentUpdateTest {
 		assertThat(link.getMemo()).isEqualTo("다른 요청이 쓴 메모");
 	}
 
+	@Test
+	void 같은_링크를_동시에_지우면_늦은_요청은_404다() {
+		Long linkId = save("https://spring.io/blog");
+		loadThenDeleteByOtherRequest(linkId);
+
+		assertNotFound(() -> linkService.delete(me.getId(), linkId));
+	}
+
+	@Test
+	void 수정하는_사이_링크가_지워지면_404다() {
+		Long linkId = save("https://spring.io/blog");
+		loadThenDeleteByOtherRequest(linkId);
+
+		assertNotFound(() -> linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, "새 제목", null)));
+	}
+
+	/** 이 요청이 링크를 읽어 둔 뒤, 다른 요청이 같은 링크를 먼저 지운 상황을 만든다. */
+	private void loadThenDeleteByOtherRequest(Long linkId) {
+		entityManager.flush();
+		entityManager.clear();
+		Link loaded = entityManager.find(Link.class, linkId);
+		doReturn(Optional.of(loaded)).when(linkRepository).findByIdAndMemberId(linkId, me.getId());
+		entityManager.createNativeQuery("delete from link where id = :id")
+			.setParameter("id", linkId)
+			.executeUpdate();
+	}
+
 	private Long save(String url) {
 		return linkService.create(me.getId(), new LinkCreateRequest(url, null, null, collection.getId())).linkId();
 	}
@@ -127,6 +155,12 @@ class LinkConcurrentUpdateTest {
 		assertThatThrownBy(action::run)
 			.isInstanceOfSatisfying(BusinessException.class, exception ->
 				assertThat(exception.getErrorCode()).isEqualTo(LinkErrorCode.DUPLICATE_LINK_URL));
+	}
+
+	private void assertNotFound(Runnable action) {
+		assertThatThrownBy(action::run)
+			.isInstanceOfSatisfying(BusinessException.class, exception ->
+				assertThat(exception.getErrorCode()).isEqualTo(LinkErrorCode.LINK_NOT_FOUND));
 	}
 
 	private static DataIntegrityViolationException violation(String constraintName) {
