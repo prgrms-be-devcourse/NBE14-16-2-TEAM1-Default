@@ -3,6 +3,7 @@ package com.linkproject.global.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,10 +31,11 @@ class SecurityConfigTest {
 	}
 
 	@Test
-	void JWT_필터_전까지는_API를_막지_않는다() throws Exception {
-		// 없는 주소라 404. Security가 막았다면 401·403이 나온다
+	void 공개_경로가_아니면_토큰_없이_부를_수_없다() throws Exception {
+		// 없는 주소인지 알려 주지 않고 401로 막는다
 		mockMvc.perform(get("/api/not-exist"))
-				.andExpect(status().isNotFound());
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value(40100));
 	}
 
 	@Test

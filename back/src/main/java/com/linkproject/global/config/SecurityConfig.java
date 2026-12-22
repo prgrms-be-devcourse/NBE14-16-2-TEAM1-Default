@@ -9,6 +9,14 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import com.linkproject.auth.jwt.JwtAuthenticationEntryPoint;
+import com.linkproject.auth.jwt.JwtAuthenticationFilter;
+import com.linkproject.auth.jwt.JwtTokenProvider;
+import com.linkproject.global.error.CommonErrorCode;
+import com.linkproject.global.error.ErrorResponseWriter;
+import com.linkproject.member.service.MemberService;
 
 import jakarta.servlet.DispatcherType;
 
@@ -17,7 +25,7 @@ import jakarta.servlet.DispatcherType;
  *
  * <ul>
  *   <li>토큰(JWT)으로 인증하는 API 서버라서 세션·CSRF·폼 로그인·HTTP Basic을 쓰지 않는다.</li>
- *   <li>지금은 모든 요청을 허용한다. JWT 필터가 들어오면(#12) 공개 경로 외에는 인증을 요구한다.</li>
+ *   <li>공개 경로 외에는 모두 Access Token이 필요하다. 토큰은 {@link JwtAuthenticationFilter}가 검증한다.</li>
  * </ul>
  */
 @Configuration
@@ -35,7 +43,9 @@ public class SecurityConfig {
 	};
 
 	@Bean
-	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+	public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtTokenProvider jwtTokenProvider,
+		MemberService memberService, JwtAuthenticationEntryPoint authenticationEntryPoint,
+		ErrorResponseWriter errorResponseWriter) throws Exception {
 		http
 				.csrf(AbstractHttpConfigurer::disable)
 				.formLogin(AbstractHttpConfigurer::disable)
@@ -47,8 +57,13 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(PUBLIC_PATHS).permitAll()
-						// TODO(#12): JWT 인증 필터를 추가하면 anyRequest().authenticated()로 바꾼다
-						.anyRequest().permitAll());
+						.anyRequest().authenticated())
+				.exceptionHandling(exceptions -> exceptions
+						.authenticationEntryPoint(authenticationEntryPoint)
+						.accessDeniedHandler((request, response, exception) ->
+								errorResponseWriter.write(response, CommonErrorCode.FORBIDDEN)))
+				.addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, memberService),
+						UsernamePasswordAuthenticationFilter.class);
 		return http.build();
 	}
 

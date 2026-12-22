@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.stereotype.Service;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -53,6 +54,7 @@ import jakarta.validation.constraints.Size;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@WithMockUser
 @Import({GlobalExceptionHandlerTest.ErrorTestController.class, GlobalExceptionHandlerTest.ValidatedTestService.class})
 class GlobalExceptionHandlerTest {
 
