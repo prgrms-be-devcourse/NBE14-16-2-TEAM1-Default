@@ -20,6 +20,8 @@ import com.linkproject.auth.repository.RefreshTokenRepository;
 import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.member.repository.MemberRepository;
 
+import jakarta.servlet.http.Cookie;
+
 /** 회원가입(#11)과 로그인(#12) API의 응답 형식을 확인한다. */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -109,6 +111,33 @@ class AuthControllerTest {
 			.andExpect(cookie().path("refreshToken", "/api/auth"))
 			.andExpect(cookie().maxAge("refreshToken", 7 * 24 * 60 * 60))
 			.andExpect(jsonPath("$.content.refreshToken").doesNotExist());
+	}
+
+	@Test
+	void 재발급하면_accessToken과_쿠키를_새로_준다() throws Exception {
+		signup("user@example.com", "Password1!", "링크왕");
+		Cookie old = login("user@example.com", "Password1!").andReturn().getResponse().getCookie("refreshToken");
+
+		// Access Token이 만료된 뒤 부르는 API라 잘못된 Authorization 헤더가 와도 막지 않는다
+		mockMvc.perform(post("/api/auth/refresh").cookie(old).header("Authorization", "Bearer expired"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content.accessToken").isNotEmpty())
+			.andExpect(cookie().value("refreshToken", Matchers.not(old.getValue())))
+			.andExpect(cookie().httpOnly("refreshToken", true));
+
+		mockMvc.perform(post("/api/auth/refresh").cookie(old))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.code").value(40117));
+	}
+
+	@Test
+	void 쿠키_없이_재발급하면_401_INVALID_REFRESH_TOKEN이다() throws Exception {
+		mockMvc.perform(post("/api/auth/refresh"))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.code").value(40116))
+			.andExpect(jsonPath("$.content").value(Matchers.nullValue()))
+			.andExpect(cookie().doesNotExist("refreshToken"));
 	}
 
 	@Test

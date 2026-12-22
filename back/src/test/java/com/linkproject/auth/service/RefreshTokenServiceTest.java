@@ -1,18 +1,33 @@
 package com.linkproject.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.linkproject.auth.entity.RefreshToken;
+import com.linkproject.auth.exception.AuthErrorCode;
+import com.linkproject.auth.jwt.JwtTokenProvider;
 import com.linkproject.auth.repository.RefreshTokenRepository;
+import com.linkproject.global.error.BusinessException;
+import com.linkproject.global.error.ErrorCode;
 import com.linkproject.member.entity.Member;
+import com.linkproject.member.entity.MemberStatus;
 import com.linkproject.member.repository.MemberRepository;
 
 /** 롤백과 동시 요청까지 확인하려고 테스트에 @Transactional을 붙이지 않는다. */
@@ -20,7 +35,13 @@ import com.linkproject.member.repository.MemberRepository;
 class RefreshTokenServiceTest {
 
 	@Autowired
+	private AuthService authService;
+
+	@Autowired
 	private RefreshTokenService refreshTokenService;
+
+	@Autowired
+	private JwtTokenProvider jwtTokenProvider;
 
 	@Autowired
 	private RefreshTokenRepository refreshTokenRepository;
@@ -67,5 +88,145 @@ class RefreshTokenServiceTest {
 		assertThat(phone).isNotEqualTo(laptop);
 		assertThat(find(phone).getRevokedAt()).isNull();
 		assertThat(find(laptop).getRevokedAt()).isNull();
+	}
+
+	@Test
+	void 재발급하면_이전_토큰은_폐기하고_새_토큰을_준다() {
+		String old = refreshTokenService.issue(member);
+
+		IssuedTokens issued = authService.refresh(old);
+
+		assertThat(issued.refreshToken()).isNotEqualTo(old);
+		assertThat(jwtTokenProvider.getMemberId(issued.accessToken())).isEqualTo(member.getId());
+		assertThat(find(old).getRevokedAt()).isNotNull();
+		assertThat(find(issued.refreshToken()).getRevokedAt()).isNull();
+		assertThat(memberRepository.findById(member.getId()).orElseThrow().getLastLoginAt()).isNotNull();
+	}
+
+	@Test
+	void 두_기기에서_각각_재발급할_수_있다() {
+		String phone = refreshTokenService.issue(member);
+		String laptop = refreshTokenService.issue(member);
+
+		String newPhone = authService.refresh(phone).refreshToken();
+		String newLaptop = authService.refresh(laptop).refreshToken();
+
+		assertThatCode(() -> authService.refresh(newPhone)).doesNotThrowAnyException();
+		assertThatCode(() -> authService.refresh(newLaptop)).doesNotThrowAnyException();
+	}
+
+	@Test
+	void 폐기된_토큰이_다시_오면_모든_기기의_토큰을_지우고_다른_회원은_그대로_둔다() {
+		Member other = memberRepository.save(Member.create("other@example.com", "{bcrypt}hash", "다른이"));
+		String otherToken = refreshTokenService.issue(other);
+		String stolen = refreshTokenService.issue(member);
+		String laptop = refreshTokenService.issue(member);
+		String current = authService.refresh(stolen).refreshToken();
+
+		assertRefreshFails(stolen, AuthErrorCode.REFRESH_TOKEN_REUSED);
+
+		// 에러로 응답해도 삭제는 롤백되지 않는다
+		assertThat(refreshTokenRepository.findAll()).extracting(RefreshToken::getTokenHash)
+			.containsExactly(RefreshTokenService.hash(otherToken));
+		assertRefreshFails(current, AuthErrorCode.INVALID_REFRESH_TOKEN);
+		assertRefreshFails(laptop, AuthErrorCode.INVALID_REFRESH_TOKEN);
+	}
+
+	@Test
+	void 재사용_감지_후_다시_로그인하면_다른_기기의_옛_토큰이_새_로그인을_끊지_않는다() {
+		String stolen = refreshTokenService.issue(member);
+		String phone = refreshTokenService.issue(member);
+		authService.refresh(stolen);
+		assertRefreshFails(stolen, AuthErrorCode.REFRESH_TOKEN_REUSED);
+		String newLogin = refreshTokenService.issue(member);
+
+		assertRefreshFails(phone, AuthErrorCode.INVALID_REFRESH_TOKEN);
+		assertRefreshFails(stolen, AuthErrorCode.INVALID_REFRESH_TOKEN);
+
+		assertThatCode(() -> authService.refresh(newLogin)).doesNotThrowAnyException();
+	}
+
+	@Test
+	void 없거나_등록되지_않은_토큰은_INVALID_REFRESH_TOKEN이다() {
+		assertRefreshFails(null, AuthErrorCode.INVALID_REFRESH_TOKEN);
+		assertRefreshFails("", AuthErrorCode.INVALID_REFRESH_TOKEN);
+		assertRefreshFails("unknown", AuthErrorCode.INVALID_REFRESH_TOKEN);
+	}
+
+	@Test
+	void 만료된_토큰은_폐기_여부와_관계없이_INVALID_REFRESH_TOKEN이다() {
+		String laptop = refreshTokenService.issue(member);
+		saveExpired("expired");
+		refreshTokenRepository.save(revoked(saveExpired("expired-revoked")));
+
+		assertRefreshFails("expired", AuthErrorCode.INVALID_REFRESH_TOKEN);
+		assertRefreshFails("expired-revoked", AuthErrorCode.INVALID_REFRESH_TOKEN);
+
+		assertThatCode(() -> authService.refresh(laptop)).doesNotThrowAnyException();
+	}
+
+	@Test
+	void 정지_회원은_USER_SUSPENDED이고_토큰은_폐기하지_않는다() {
+		String token = refreshTokenService.issue(member);
+		changeStatus(MemberStatus.SUSPENDED);
+
+		assertRefreshFails(token, AuthErrorCode.USER_SUSPENDED);
+
+		assertThat(find(token).getRevokedAt()).isNull();
+	}
+
+	@Test
+	void 탈퇴_회원은_INVALID_REFRESH_TOKEN이다() {
+		String token = refreshTokenService.issue(member);
+		changeStatus(MemberStatus.WITHDRAWN);
+
+		assertRefreshFails(token, AuthErrorCode.INVALID_REFRESH_TOKEN);
+	}
+
+	@Test
+	void 같은_토큰으로_동시에_요청하면_하나만_성공하고_나머지는_재사용이다() throws Exception {
+		String token = refreshTokenService.issue(member);
+		CyclicBarrier barrier = new CyclicBarrier(2);
+		Callable<ErrorCode> request = () -> {
+			barrier.await();
+			try {
+				authService.refresh(token);
+				return null;
+			} catch (BusinessException exception) {
+				return exception.getErrorCode();
+			}
+		};
+
+		List<ErrorCode> results = new ArrayList<>();
+		try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+			for (Future<ErrorCode> future : executor.invokeAll(List.of(request, request))) {
+				results.add(future.get());
+			}
+		}
+
+		assertThat(results).containsExactlyInAnyOrder(null, AuthErrorCode.REFRESH_TOKEN_REUSED);
+		assertThat(refreshTokenRepository.count()).isZero();
+	}
+
+	private RefreshToken saveExpired(String token) {
+		return refreshTokenRepository.save(RefreshToken.issue(member, RefreshTokenService.hash(token),
+			LocalDateTime.now().minusDays(7)));
+	}
+
+	private RefreshToken revoked(RefreshToken token) {
+		ReflectionTestUtils.setField(token, "revokedAt", LocalDateTime.now().minusDays(1));
+		return token;
+	}
+
+	private void changeStatus(MemberStatus status) {
+		ReflectionTestUtils.setField(member, "status", status);
+		memberRepository.save(member);
+	}
+
+	private void assertRefreshFails(String token, ErrorCode expected) {
+		assertThatThrownBy(() -> authService.refresh(token))
+			.isInstanceOf(BusinessException.class)
+			.extracting(exception -> ((BusinessException)exception).getErrorCode())
+			.isEqualTo(expected);
 	}
 }

@@ -14,7 +14,7 @@ import com.linkproject.member.entity.MemberStatus;
 import com.linkproject.member.service.MemberService;
 
 /**
- * 인증 서비스: 로그인.
+ * 인증 서비스: 로그인, 토큰 재발급.
  */
 @Service
 @Transactional(readOnly = true)
@@ -58,7 +58,26 @@ public class AuthService {
 		}
 
 		member.updateLastLoginAt(LocalDateTime.now());
-		return new IssuedTokens(jwtTokenProvider.createAccessToken(member.getId(), member.getRole()),
-			refreshTokenService.issue(member));
+		return issueTokens(member, refreshTokenService.issue(member));
+	}
+
+	/**
+	 * 토큰 재발급 (AUTH-03). Refresh Token을 새것으로 바꾸고 Access Token도 새로 발급한다.
+	 *
+	 * <p>재발급하는 동안은 다시 로그인할 일이 없으므로 마지막 로그인 시각도 갱신한다. 그러지 않으면 매일 쓰는 회원도
+	 * 브리핑 대상(최근 7일 로그인)에서 빠진다.
+	 *
+	 * <p>재사용을 감지해 지운 토큰이 롤백되지 않게, 여기서도 BusinessException에는 롤백하지 않는다.
+	 */
+	@Transactional(noRollbackFor = BusinessException.class)
+	public IssuedTokens refresh(String refreshToken) {
+		RefreshTokenService.RotatedToken rotated = refreshTokenService.rotate(refreshToken);
+		Member member = rotated.member();
+		member.updateLastLoginAt(LocalDateTime.now());
+		return issueTokens(member, rotated.token());
+	}
+
+	private IssuedTokens issueTokens(Member member, String refreshToken) {
+		return new IssuedTokens(jwtTokenProvider.createAccessToken(member.getId(), member.getRole()), refreshToken);
 	}
 }

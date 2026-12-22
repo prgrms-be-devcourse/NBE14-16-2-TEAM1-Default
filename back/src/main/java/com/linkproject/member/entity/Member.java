@@ -77,7 +77,7 @@ public class Member extends BaseTimeEntity {
 		return new Member(email, encodedPassword, nickname, Role.USER);
 	}
 
-	/** 로그인에 성공하면 호출한다. 브리핑 대상(최근 7일 로그인) 판단에 쓴다. */
+	/** 로그인하거나 토큰을 재발급하면 호출한다. 브리핑 대상(최근 7일 로그인) 판단에 쓴다. */
 	public void updateLastLoginAt(LocalDateTime loginAt) {
 		this.lastLoginAt = loginAt;
 	}
