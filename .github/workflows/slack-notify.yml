@@ -42,10 +42,11 @@ jobs:
 
             const titleOf = (item) => {
               const matched = item.title.match(/^\[#?(\d+)\]\s*(?:[A-Za-z]+:\s*)?(.+)$/);
-              if (matched) {
-                return `[#${matched[1]}] ${matched[2]}`;
+              const title = matched ? `[#${matched[1]}] ${matched[2]}` : item.title;
+              if (item.pull_request || context.payload.pull_request) {
+                return `${title} (PR #${item.number})`;
               }
-              return item.pull_request || context.payload.pull_request ? item.title : `[#${item.number}] ${item.title}`;
+              return matched ? title : `[#${item.number}] ${item.title}`;
             };
             const linkOf = (item, url = item.html_url) => `<${url}|${escape(titleOf(item))}>`;
             const ownersOf = (item) => item.assignees?.length > 0
