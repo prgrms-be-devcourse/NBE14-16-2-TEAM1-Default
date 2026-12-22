@@ -18,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,7 @@ import com.linkproject.member.repository.MemberRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@WithMockUser
 @Transactional
 @Import(CommonResponseSettingsTest.SettingsTestController.class)
 class CommonResponseSettingsTest {
