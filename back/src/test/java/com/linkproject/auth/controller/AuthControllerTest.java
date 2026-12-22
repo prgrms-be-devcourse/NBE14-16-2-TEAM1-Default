@@ -1,5 +1,6 @@
 package com.linkproject.auth.controller;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,7 +18,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.member.repository.MemberRepository;
 
-/** 이슈 #11 완료 조건: 성공 201, 중복 이메일 409 DUPLICATE_EMAIL, 입력값 오류 400 INVALID_INPUT + fieldErrors. */
+/** 회원가입(#11)과 로그인(#12) API의 응답 형식을 확인한다. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class AuthControllerTest {
@@ -42,6 +43,13 @@ class AuthControllerTest {
 			{"email":"%s","password":"%s","nickname":"%s"}
 			""".formatted(email, password, nickname);
 		return mockMvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	private ResultActions login(String email, String password) throws Exception {
+		String body = """
+			{"email":"%s","password":"%s"}
+			""".formatted(email, password);
+		return mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
 	@Test
@@ -71,5 +79,46 @@ class AuthControllerTest {
 			.andExpect(jsonPath("$.code").value(40000))
 			.andExpect(jsonPath("$.content.fieldErrors[*].field",
 				Matchers.containsInAnyOrder("email", "password", "nickname")));
+	}
+
+	@Test
+	void 로그인에_성공하면_200과_accessToken을_돌려준다() throws Exception {
+		signup("user@example.com", "Password1!", "링크왕");
+
+		login("user@example.com", "Password1!")
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content.accessToken").isNotEmpty());
+	}
+
+	@Test
+	void 비밀번호가_틀리면_401_INVALID_CREDENTIALS다() throws Exception {
+		signup("user@example.com", "Password1!", "링크왕");
+
+		// 가입 규칙에 맞지 않는 짧은 비밀번호도 400이 아니라 401이다
+		login("user@example.com", "short")
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.code").value(40115))
+			.andExpect(jsonPath("$.content").value(Matchers.nullValue()));
+	}
+
+	@Test
+	void 로그인_입력값이_비어_있으면_400과_fieldErrors다() throws Exception {
+		login("", "")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000))
+			.andExpect(jsonPath("$.content.fieldErrors[*].field",
+				Matchers.containsInAnyOrder("email", "password")));
+	}
+
+	@Test
+	void Swagger_성공_응답에_schema가_나온다() throws Exception {
+		String schema = ".content['*/*'].schema";
+
+		mockMvc.perform(get("/v3/api-docs"))
+			.andExpect(jsonPath("$.paths['/api/auth/signup'].post.responses['201']" + schema).exists())
+			.andExpect(jsonPath("$.paths['/api/auth/login'].post.responses['200']" + schema).exists())
+			.andExpect(jsonPath("$.components.schemas.SignupResponse.properties.memberId").exists())
+			.andExpect(jsonPath("$.components.schemas.LoginResponse.properties.accessToken").exists());
 	}
 }

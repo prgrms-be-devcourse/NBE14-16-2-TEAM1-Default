@@ -20,7 +20,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
  * }
  * }</pre>
  *
- * <p>인증되지 않은 요청이면 null이 들어온다. JWT 필터(#12)가 들어오면 🔐 API는 필터에서 먼저 401로 막힌다.
+ * <p>로그인이 필요한 API는 토큰이 없으면 Controller에 오기 전에 401로 막히므로 null을 확인하지 않아도 된다.
+ * 공개 API에서 쓰면 로그인하지 않은 요청일 때 null이 들어온다.
  */
 @Target(ElementType.PARAMETER)
 @Retention(RetentionPolicy.RUNTIME)

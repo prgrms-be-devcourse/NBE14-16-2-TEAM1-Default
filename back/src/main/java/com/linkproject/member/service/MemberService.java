@@ -1,6 +1,7 @@
 package com.linkproject.member.service;
 
 import java.util.Locale;
+import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -59,6 +60,16 @@ public class MemberService {
 		} catch (DataIntegrityViolationException exception) {
 			throw new BusinessException(MemberErrorCode.DUPLICATE_EMAIL);
 		}
+	}
+
+	/** 토큰의 회원 ID로 회원을 찾는다. JWT 필터가 요청마다 상태를 확인할 때 쓴다. */
+	public Optional<Member> findById(Long memberId) {
+		return memberRepository.findById(memberId);
+	}
+
+	/** 로그인할 회원. 가입할 때와 같은 방식으로 이메일을 정리해서 찾는다. */
+	public Optional<Member> findByEmail(String email) {
+		return memberRepository.findByEmail(normalizeEmail(email));
 	}
 
 	static String normalizeEmail(String email) {

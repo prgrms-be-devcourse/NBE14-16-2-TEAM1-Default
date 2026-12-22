@@ -38,10 +38,10 @@ class LoginMemberTest {
 	}
 
 	@Test
-	void 인증되지_않은_요청이면_null이_들어온다() throws Exception {
+	void 인증되지_않은_요청은_Controller에_오기_전에_401이다() throws Exception {
 		mockMvc.perform(get("/test/login-member"))
-				.andExpect(status().isOk())
-				.andExpect(content().string("anonymous"));
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value(40100));
 	}
 
 	@Test
@@ -57,7 +57,7 @@ class LoginMemberTest {
 
 		@GetMapping("/test/login-member")
 		String loginMember(@LoginMember AuthMember member) {
-			return member == null ? "anonymous" : String.valueOf(member.memberId());
+			return String.valueOf(member.memberId());
 		}
 	}
 }

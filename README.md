@@ -58,6 +58,7 @@ cd back
 ```
 
 - 프로필: 지정하지 않으면 `local`(H2 메모리 DB). 공통 설정은 `application.yml`, 환경별 설정은 `application-{프로필}.yml`
+- JWT 서명 키: 환경변수 `JWT_SECRET`(32바이트 이상). `local`에서는 비워 두면 서버를 켤 때마다 임의의 키를 만들므로 설정하지 않아도 된다. 다른 프로필에서 비어 있으면 서버가 켜지지 않는다
 - 시간대: KST(Asia/Seoul)
 - Swagger UI: http://localhost:8080/swagger-ui.html
 - H2 콘솔: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:linkproject`)
@@ -135,8 +136,27 @@ public ResponseEntity<ApiResponse<LinkDetail>> detail(@LoginMember AuthMember me
 }
 ```
 
-- 지금은 JWT 인증 필터가 없어 모든 API가 열려 있고, 인증 정보 없이 호출하면 `member`는 null이다. JWT 필터(#12)가 들어오면 🔐 API는 필터에서 401로 막힌다.
-- 테스트에서는 인증 정보를 직접 넣는다.
+- 가입·로그인·Swagger·H2 콘솔 외의 모든 API는 토큰이 필요하다. 토큰 없이 부르면 Controller에 오기 전에 401로 막히므로 `member`가 null인지 확인하지 않아도 된다. 새 공개 API는 `SecurityConfig`의 `PUBLIC_PATHS`에 추가한다.
+- 토큰은 로그인해서 받고, 이후 요청의 `Authorization` 헤더에 넣는다. 30분 동안 쓸 수 있고, 로컬 서버를 다시 켜면 가입부터 다시 해야 한다 (H2 메모리 DB).
+
+```http
+POST /api/auth/signup   {"email": "user@example.com", "password": "Password1!", "nickname": "링크왕"}
+POST /api/auth/login    {"email": "user@example.com", "password": "Password1!"}
+→ {"code": 200, "message": null, "content": {"accessToken": "eyJ..."}}
+
+GET /api/collections/1/links
+Authorization: Bearer eyJ...
+```
+
+| 상황 | HTTP | code |
+|---|---|---|
+| 토큰 없음 | 401 | 40100 `UNAUTHORIZED` |
+| 만료된 토큰 | 401 | 40101 `TOKEN_EXPIRED` |
+| 위조·형식 오류, 탈퇴한 회원 | 401 | 40102 `INVALID_TOKEN` |
+| 정지된 회원 | 403 | 40315 `USER_SUSPENDED` |
+| 권한 없음 | 403 | 40300 `FORBIDDEN` |
+
+- 테스트에서는 토큰 대신 인증 정보를 직접 넣는다. `@LoginMember`를 쓰지 않는 테스트는 클래스에 `@WithMockUser`만 붙여도 된다.
 
 ```java
 AuthMember member = new AuthMember(1L, Role.USER);
