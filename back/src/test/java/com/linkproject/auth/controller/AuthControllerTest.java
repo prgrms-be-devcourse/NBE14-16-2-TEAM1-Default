@@ -2,6 +2,7 @@ package com.linkproject.auth.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -15,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.linkproject.auth.repository.RefreshTokenRepository;
 import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.member.repository.MemberRepository;
 
@@ -32,8 +34,12 @@ class AuthControllerTest {
 	@Autowired
 	private CollectionRepository collectionRepository;
 
+	@Autowired
+	private RefreshTokenRepository refreshTokenRepository;
+
 	@AfterEach
 	void tearDown() {
+		refreshTokenRepository.deleteAllInBatch();
 		collectionRepository.deleteAllInBatch();
 		memberRepository.deleteAllInBatch();
 	}
@@ -92,6 +98,20 @@ class AuthControllerTest {
 	}
 
 	@Test
+	void 로그인하면_Refresh_Token을_본문이_아니라_쿠키로_보낸다() throws Exception {
+		signup("user@example.com", "Password1!", "링크왕");
+
+		login("user@example.com", "Password1!")
+			.andExpect(cookie().value("refreshToken", Matchers.not(Matchers.emptyString())))
+			.andExpect(cookie().httpOnly("refreshToken", true))
+			.andExpect(cookie().secure("refreshToken", true))
+			.andExpect(cookie().sameSite("refreshToken", "Strict"))
+			.andExpect(cookie().path("refreshToken", "/api/auth"))
+			.andExpect(cookie().maxAge("refreshToken", 7 * 24 * 60 * 60))
+			.andExpect(jsonPath("$.content.refreshToken").doesNotExist());
+	}
+
+	@Test
 	void 비밀번호가_틀리면_401_INVALID_CREDENTIALS다() throws Exception {
 		signup("user@example.com", "Password1!", "링크왕");
 
@@ -99,6 +119,7 @@ class AuthControllerTest {
 		login("user@example.com", "short")
 			.andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.code").value(40115))
+			.andExpect(cookie().doesNotExist("refreshToken"))
 			.andExpect(jsonPath("$.content").value(Matchers.nullValue()));
 	}
 

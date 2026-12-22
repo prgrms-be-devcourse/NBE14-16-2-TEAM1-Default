@@ -52,7 +52,7 @@ class AuthServiceTest {
 	void 로그인하면_회원_ID가_든_토큰을_주고_마지막_로그인_시각을_기록한다() {
 		assertThat(member.getLastLoginAt()).isNull();
 
-		String token = authService.login(EMAIL, PASSWORD);
+		String token = authService.login(EMAIL, PASSWORD).accessToken();
 
 		assertThat(jwtTokenProvider.getMemberId(token)).isEqualTo(member.getId());
 		assertThat(member.getLastLoginAt()).isNotNull();
@@ -62,7 +62,8 @@ class AuthServiceTest {
 	@ParameterizedTest
 	@ValueSource(strings = {"USER@Example.com", "\u3000user@example.com", "user@example.com\u3000"})
 	void 대소문자나_앞뒤_공백이_달라도_같은_회원으로_로그인한다(String email) {
-		assertThat(jwtTokenProvider.getMemberId(authService.login(email, PASSWORD))).isEqualTo(member.getId());
+		assertThat(jwtTokenProvider.getMemberId(authService.login(email, PASSWORD).accessToken()))
+			.isEqualTo(member.getId());
 	}
 
 	@Test

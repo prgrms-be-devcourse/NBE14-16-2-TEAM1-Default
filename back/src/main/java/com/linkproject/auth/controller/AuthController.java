@@ -1,5 +1,6 @@
 package com.linkproject.auth.controller;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,6 +13,7 @@ import com.linkproject.auth.dto.LoginResponse;
 import com.linkproject.auth.dto.SignupRequest;
 import com.linkproject.auth.dto.SignupResponse;
 import com.linkproject.auth.service.AuthService;
+import com.linkproject.auth.service.IssuedTokens;
 import com.linkproject.global.response.ApiResponse;
 import com.linkproject.member.service.MemberService;
 
@@ -51,7 +53,8 @@ public class AuthController {
 	}
 
 	@Operation(summary = "로그인 (AUTH-02)",
-		description = "Access Token(30분)을 발급한다. 이메일과 비밀번호 중 무엇이 틀렸는지는 알려 주지 않는다.")
+		description = "Access Token(30분)은 본문, Refresh Token(7일)은 HttpOnly 쿠키로 발급한다. "
+			+ "이메일과 비밀번호 중 무엇이 틀렸는지는 알려 주지 않는다.")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "로그인 성공",
 		useReturnTypeSchema = true,
 		content = @Content(examples = @ExampleObject(value = "{\"code\":200,\"message\":null,"
@@ -67,7 +70,12 @@ public class AuthController {
 			value = "{\"code\":40315,\"message\":\"정지된 회원입니다.\",\"content\":null}")))
 	@PostMapping("/login")
 	public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
-		String accessToken = authService.login(request.email(), request.password());
-		return ResponseEntity.ok(ApiResponse.ok(new LoginResponse(accessToken)));
+		return tokenResponse(authService.login(request.email(), request.password()));
+	}
+
+	private static ResponseEntity<ApiResponse<LoginResponse>> tokenResponse(IssuedTokens tokens) {
+		return ResponseEntity.ok()
+			.header(HttpHeaders.SET_COOKIE, RefreshTokenCookie.create(tokens.refreshToken()).toString())
+			.body(ApiResponse.ok(new LoginResponse(tokens.accessToken())));
 	}
 }
