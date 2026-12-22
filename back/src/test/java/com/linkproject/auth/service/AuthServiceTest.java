@@ -1,0 +1,102 @@
+package com.linkproject.auth.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.linkproject.auth.exception.AuthErrorCode;
+import com.linkproject.auth.jwt.JwtTokenProvider;
+import com.linkproject.global.error.BusinessException;
+import com.linkproject.global.error.ErrorCode;
+import com.linkproject.member.entity.Member;
+import com.linkproject.member.entity.MemberStatus;
+import com.linkproject.member.repository.MemberRepository;
+import com.linkproject.member.service.MemberService;
+
+@SpringBootTest
+@Transactional
+class AuthServiceTest {
+
+	private static final String EMAIL = "user@example.com";
+	private static final String PASSWORD = "Password1!";
+
+	@Autowired
+	private AuthService authService;
+
+	@Autowired
+	private MemberService memberService;
+
+	@Autowired
+	private MemberRepository memberRepository;
+
+	@Autowired
+	private JwtTokenProvider jwtTokenProvider;
+
+	private Member member;
+
+	@BeforeEach
+	void setUp() {
+		Long memberId = memberService.signup(EMAIL, PASSWORD, "링크왕");
+		member = memberRepository.findById(memberId).orElseThrow();
+	}
+
+	@Test
+	void 로그인하면_회원_ID가_든_토큰을_주고_마지막_로그인_시각을_기록한다() {
+		assertThat(member.getLastLoginAt()).isNull();
+
+		String token = authService.login(EMAIL, PASSWORD);
+
+		assertThat(jwtTokenProvider.getMemberId(token)).isEqualTo(member.getId());
+		assertThat(member.getLastLoginAt()).isNotNull();
+	}
+
+	/** 전각 공백(U+3000)은 @Email을 통과하므로 가입과 로그인이 같은 방식으로 지워야 한다 (PR #75 리뷰). */
+	@ParameterizedTest
+	@ValueSource(strings = {"USER@Example.com", "\u3000user@example.com", "user@example.com\u3000"})
+	void 대소문자나_앞뒤_공백이_달라도_같은_회원으로_로그인한다(String email) {
+		assertThat(jwtTokenProvider.getMemberId(authService.login(email, PASSWORD))).isEqualTo(member.getId());
+	}
+
+	@Test
+	void 없는_이메일과_틀린_비밀번호는_같은_에러다() {
+		assertLoginFails("none@example.com", PASSWORD, AuthErrorCode.INVALID_CREDENTIALS);
+		assertLoginFails(EMAIL, "Wrong1234!", AuthErrorCode.INVALID_CREDENTIALS);
+		assertThat(member.getLastLoginAt()).isNull();
+	}
+
+	@Test
+	void 비밀번호는_대소문자를_구분하고_아주_길어도_INVALID_CREDENTIALS다() {
+		assertLoginFails(EMAIL, "password1!", AuthErrorCode.INVALID_CREDENTIALS);
+		assertLoginFails(EMAIL, PASSWORD + "a".repeat(200), AuthErrorCode.INVALID_CREDENTIALS);
+	}
+
+	@Test
+	void 정지_회원은_비밀번호가_맞을_때만_USER_SUSPENDED다() {
+		ReflectionTestUtils.setField(member, "status", MemberStatus.SUSPENDED);
+
+		assertLoginFails(EMAIL, PASSWORD, AuthErrorCode.USER_SUSPENDED);
+		assertLoginFails(EMAIL, "Wrong1234!", AuthErrorCode.INVALID_CREDENTIALS);
+	}
+
+	@Test
+	void 탈퇴_회원은_INVALID_CREDENTIALS다() {
+		ReflectionTestUtils.setField(member, "status", MemberStatus.WITHDRAWN);
+
+		assertLoginFails(EMAIL, PASSWORD, AuthErrorCode.INVALID_CREDENTIALS);
+	}
+
+	private void assertLoginFails(String email, String password, ErrorCode expected) {
+		assertThatThrownBy(() -> authService.login(email, password))
+			.isInstanceOf(BusinessException.class)
+			.extracting(exception -> ((BusinessException)exception).getErrorCode())
+			.isEqualTo(expected);
+	}
+}
