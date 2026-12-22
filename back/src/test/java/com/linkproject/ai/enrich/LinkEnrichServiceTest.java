@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.linkproject.ai.client.LlmClient;
@@ -277,6 +278,25 @@ class LinkEnrichServiceTest {
 		assertThat(link.getUrl()).isEqualTo(NEW_URL);
 		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.PENDING);
 		assertThat(link.getSummary()).isNull();
+	}
+
+	@Test
+	void 사용자가_수정하는_사이_보강이_끝나도_보강_결과가_남는다() {
+		Long linkId = saveLink(null);
+		TransactionTemplate enrichTransaction = new TransactionTemplate(transactionTemplate.getTransactionManager());
+		enrichTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+		// 사용자 요청이 링크를 읽은 뒤, 저장하기 전에 보강 결과가 먼저 저장되는 상황
+		transactionTemplate.executeWithoutResult(status -> {
+			Link link = linkRepository.findById(linkId).orElseThrow();
+			enrichTransaction.executeWithoutResult(inner -> linkEnrichService.enrich(linkId, me.getId()));
+			link.changeMemo("메모");
+		});
+
+		Link link = linkRepository.findById(linkId).orElseThrow();
+		assertThat(link.getMemo()).isEqualTo("메모");
+		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.DONE);
+		assertThat(link.getSummary()).isEqualTo("첫째 줄\n둘째 줄\n셋째 줄");
 	}
 
 	@Test

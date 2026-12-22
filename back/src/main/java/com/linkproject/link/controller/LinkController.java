@@ -38,7 +38,7 @@ public class LinkController {
 		useReturnTypeSchema = true)
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "같은 서랍에 같은 URL이 있음",
 		content = @Content(mediaType = "application/json", examples = @ExampleObject(
-			value = "{\"code\":40930,\"message\":\"이미 저장소에 저장된 URL입니다.\",\"content\":null}")))
+			value = "{\"code\":40930,\"message\":\"이미 서랍에 저장된 URL입니다.\",\"content\":null}")))
 	@PostMapping
 	public ResponseEntity<ApiResponse<LinkDetailResponse>> create(@LoginMember AuthMember member,
 		@Valid @RequestBody LinkCreateRequest request) {
