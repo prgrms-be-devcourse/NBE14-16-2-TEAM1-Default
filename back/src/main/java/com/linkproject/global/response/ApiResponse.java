@@ -35,6 +35,10 @@ public record ApiResponse<T>(int code, String message, T content) {
 
 	/** 실패인데 content가 필요한 경우(fieldErrors, conflicts)에만 사용한다. */
 	public static <T> ApiResponse<T> fail(ErrorCode errorCode, T content) {
-		return new ApiResponse<>(errorCode.getCode(), errorCode.getMessage(), content);
+		return fail(errorCode, errorCode.getMessage(), content);
+	}
+
+	public static <T> ApiResponse<T> fail(ErrorCode errorCode, String message, T content) {
+		return new ApiResponse<>(errorCode.getCode(), message, content);
 	}
 }

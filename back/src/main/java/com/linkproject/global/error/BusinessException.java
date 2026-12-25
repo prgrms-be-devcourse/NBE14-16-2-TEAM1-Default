@@ -6,6 +6,9 @@ package com.linkproject.global.error;
  * <pre>{@code
  * throw new BusinessException(LinkErrorCode.LINK_NOT_FOUND);
  *
+ * // 상황에 따라 문구가 달라지는 경우. code와 HTTP 상태는 그대로다
+ * throw BusinessException.withMessage(AuthErrorCode.RESEND_LIMIT_EXCEEDED, "10시 30분 이후에 다시 요청해 주세요.");
+ *
  * // 실패 응답에 content가 필요한 경우 (예: 이동 중 URL 중복 → conflicts)
  * throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL, Map.of("conflicts", conflicts));
  * }</pre>
@@ -20,9 +23,17 @@ public class BusinessException extends RuntimeException {
 	}
 
 	public BusinessException(ErrorCode errorCode, Object content) {
-		super(errorCode.getMessage());
+		this(errorCode, errorCode.getMessage(), content);
+	}
+
+	private BusinessException(ErrorCode errorCode, String message, Object content) {
+		super(message);
 		this.errorCode = errorCode;
 		this.content = content;
+	}
+
+	public static BusinessException withMessage(ErrorCode errorCode, String message) {
+		return new BusinessException(errorCode, message, null);
 	}
 
 	public ErrorCode getErrorCode() {

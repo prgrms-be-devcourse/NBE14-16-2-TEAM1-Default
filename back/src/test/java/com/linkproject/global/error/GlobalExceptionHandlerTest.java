@@ -67,6 +67,11 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
+	void 비즈니스_예외에_문구를_직접_넣으면_code와_HTTP_상태는_그대로고_message만_바뀐다() throws Exception {
+		expectFail(mockMvc.perform(get("/test/errors/business-message")), 404, 40430, "10시 30분 이후에 다시 요청해 주세요.");
+	}
+
+	@Test
 	void 비즈니스_예외에_content가_있으면_함께_응답한다() throws Exception {
 		mockMvc.perform(get("/test/errors/business-content"))
 			.andExpect(status().isConflict())
@@ -247,6 +252,11 @@ class GlobalExceptionHandlerTest {
 		@GetMapping("/business")
 		void business() {
 			throw new BusinessException(LinkErrorCode.LINK_NOT_FOUND);
+		}
+
+		@GetMapping("/business-message")
+		void businessWithMessage() {
+			throw BusinessException.withMessage(LinkErrorCode.LINK_NOT_FOUND, "10시 30분 이후에 다시 요청해 주세요.");
 		}
 
 		@GetMapping("/business-content")
