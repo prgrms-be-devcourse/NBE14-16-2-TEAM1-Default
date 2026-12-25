@@ -9,8 +9,8 @@ package com.linkproject.global.error;
  * // 상황에 따라 문구가 달라지는 경우. code와 HTTP 상태는 그대로다
  * throw BusinessException.withMessage(AuthErrorCode.RESEND_LIMIT_EXCEEDED, "10시 30분 이후에 다시 요청해 주세요.");
  *
- * // 실패 응답에 content가 필요한 경우 (예: 이동 중 URL 중복 → conflicts)
- * throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL, Map.of("conflicts", conflicts));
+ * // 입력값 검증 실패(40000)를 직접 던지는 경우. 실패 응답의 content는 fieldErrors에만 쓴다
+ * throw new BusinessException(CommonErrorCode.INVALID_INPUT, new FieldErrorsContent(fieldErrors));
  * }</pre>
  */
 public class BusinessException extends RuntimeException {

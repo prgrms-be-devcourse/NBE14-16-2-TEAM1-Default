@@ -13,7 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,6 +42,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.linkproject.global.error.FieldErrorsContent.FieldErrorItem;
 import com.linkproject.link.exception.LinkErrorCode;
 import com.linkproject.member.repository.MemberRepository;
 
@@ -73,10 +73,8 @@ class GlobalExceptionHandlerTest {
 
 	@Test
 	void 비즈니스_예외에_content가_있으면_함께_응답한다() throws Exception {
-		mockMvc.perform(get("/test/errors/business-content"))
-			.andExpect(status().isConflict())
-			.andExpect(jsonPath("$.code").value(40930))
-			.andExpect(jsonPath("$.content.conflicts[0].existingLinkId").value(3));
+		expectFail(mockMvc.perform(get("/test/errors/business-content")), 400, 40000, "입력값이 올바르지 않습니다.")
+			.andExpect(jsonPath("$.content.fieldErrors[0].field").value("sort"));
 	}
 
 	@Test
@@ -261,8 +259,8 @@ class GlobalExceptionHandlerTest {
 
 		@GetMapping("/business-content")
 		void businessWithContent() {
-			throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL,
-				Map.of("conflicts", List.of(Map.of("existingLinkId", 3))));
+			throw new BusinessException(CommonErrorCode.INVALID_INPUT,
+				new FieldErrorsContent(List.of(new FieldErrorItem("sort", "정렬할 수 없는 값입니다."))));
 		}
 
 		@PostMapping("/body")
