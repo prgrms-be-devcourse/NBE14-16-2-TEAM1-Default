@@ -16,17 +16,17 @@ package com.linkproject.global.error;
 public class BusinessException extends RuntimeException {
 
 	private final ErrorCode errorCode;
-	private final Object content;
+	private final FieldErrorsContent content;
 
 	public BusinessException(ErrorCode errorCode) {
 		this(errorCode, null);
 	}
 
-	public BusinessException(ErrorCode errorCode, Object content) {
+	public BusinessException(ErrorCode errorCode, FieldErrorsContent content) {
 		this(errorCode, errorCode.getMessage(), content);
 	}
 
-	private BusinessException(ErrorCode errorCode, String message, Object content) {
+	private BusinessException(ErrorCode errorCode, String message, FieldErrorsContent content) {
 		super(message);
 		this.errorCode = errorCode;
 		this.content = content;
@@ -41,7 +41,7 @@ public class BusinessException extends RuntimeException {
 	}
 
 	/** 실패 응답의 content. 대부분 null이다. */
-	public Object getContent() {
+	public FieldErrorsContent getContent() {
 		return content;
 	}
 }
