@@ -81,7 +81,7 @@ com.linkproject
 ├── global
 │   ├── response   ApiResponse, PageResponse
 │   ├── error      ErrorCode, CommonErrorCode, BusinessException
-│   ├── entity     BaseTimeEntity, BaseCreatedTimeEntity
+│   ├── entity     BaseTimeEntity, BaseCreatedTimeEntity, Color(서랍·태그 색상)
 │   ├── security   AuthMember, LoginMember
 │   └── config     JpaAuditingConfig, SchedulingConfig, SecurityConfig, SpringDocConfig
 ├── auth        우경빈   (에러 코드 15~19)
