@@ -27,8 +27,4 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 	@Query("select c from Collection c where c.member.id = :memberId "
 			+ "order by c.isDefault desc, c.createdAt desc, c.id desc")
 	List<Collection> findAllByMemberIdOrderByDefaultFirst(@Param("memberId") Long memberId);
-
-	/** 회원의 서랍 이름 전체. 기본 서랍이 먼저, 나머지는 만든 순서대로. */
-	@Query("select c.name from Collection c where c.member.id = :memberId order by c.isDefault desc, c.id")
-	List<String> findNamesByMemberId(@Param("memberId") Long memberId);
 }

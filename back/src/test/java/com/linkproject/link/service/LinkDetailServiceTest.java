@@ -59,10 +59,7 @@ class LinkDetailServiceTest {
 		LocalDate dueDate = LocalDate.now().plusDays(7);
 		execute("update link set read_at = :value where id = :id", readAt);
 		execute("update link set due_date = :value where id = :id", dueDate);
-		execute("update link set summary = :value where id = :id", "3줄 요약");
 		execute("update link set enrich_status = :value where id = :id", "FAILED");
-		execute("update link set enrich_error = :value where id = :id", "페이지를 가져오지 못했습니다.");
-		execute("update link set suggested_collection_name = :value where id = :id", "백엔드");
 
 		LinkDetailResponse response = linkService.getLink(me.getId(), linkId);
 
@@ -77,10 +74,7 @@ class LinkDetailServiceTest {
 		assertThat(response.readAt()).isEqualTo(readAt);
 		assertThat(response.dueDate()).isEqualTo(dueDate);
 		assertThat(response.overdue()).isFalse();
-		assertThat(response.summary()).isEqualTo("3줄 요약");
 		assertThat(response.enrichStatus()).isEqualTo(EnrichStatus.FAILED);
-		assertThat(response.enrichError()).isEqualTo("페이지를 가져오지 못했습니다.");
-		assertThat(response.suggestedCollectionName()).isEqualTo("백엔드");
 		assertThat(response.createdAt()).isNotNull();
 		assertThat(response.updatedAt()).isNotNull();
 	}
@@ -122,7 +116,7 @@ class LinkDetailServiceTest {
 		return linkService.getLink(me.getId(), linkId).overdue();
 	}
 
-	/** 아직 기능이 없는 값(읽은 시각·마감일·AI 결과)을 SQL로 바꾸고, 다음 조회가 DB에서 다시 읽도록 비운다. */
+	/** 아직 기능이 없는 값(읽은 시각·마감일·보강 상태)을 SQL로 바꾸고, 다음 조회가 DB에서 다시 읽도록 비운다. */
 	private void execute(String sql, Object value) {
 		entityManager.flush();
 		entityManager.createNativeQuery(sql).setParameter("value", value).setParameter("id", linkId).executeUpdate();

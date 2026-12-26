@@ -4,7 +4,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 페이지 가져오기 실패 사유. 링크 자동 보강(#38)이 link.enrich_error에 description을 저장한다.
+ * 페이지 가져오기 실패 사유. 링크 자동 보강이 실패 로그에 남긴다.
  */
 @Getter
 @RequiredArgsConstructor

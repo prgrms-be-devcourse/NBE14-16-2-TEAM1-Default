@@ -44,10 +44,6 @@ auth:
   refresh-token:
     cleanup-cron: "0 0 4 * * *"  # 만료된 Refresh Token을 지우는 시각 (매일 04:00, KST)
 
-ai:
-  llm:
-    provider: fake         # LlmClient 구현 선택. fake = 고정 응답(API 키 불필요). 실제 LLM은 P1-A(#38)에서 추가
-
 springdoc:
   swagger-ui:
     path: /swagger-ui.html # /swagger-ui/index.html로 이동

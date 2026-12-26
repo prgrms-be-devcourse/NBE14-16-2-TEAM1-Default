@@ -19,12 +19,12 @@ import org.springframework.stereotype.Component;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 링크 페이지의 제목과 본문 앞부분을 가져온다. 링크 자동 보강(#38)·정보 새로고침(#40)이 쓴다.
+ * 링크 페이지의 제목과 본문 앞부분을 가져온다. 링크 자동 보강이 쓴다.
  *
  * <p>안전장치 (기능 명세 D-25): 전체 5초, 응답 최대 1MB(넘는 부분은 읽지 않음), 리다이렉트 최대 3회.
  * 리다이렉트는 Jsoup에 맡기지 않고 직접 따라가며, 이동할 주소마다 {@link UrlSafetyChecker}로 다시 검사한다.
  *
- * <p>어떤 경우에도 예외를 던지지 않고 실패 사유를 담은 결과를 돌려준다. LLM·외부 페이지 장애가 링크 저장을 막지 않게 하기 위해서다.
+ * <p>어떤 경우에도 예외를 던지지 않고 실패 사유를 담은 결과를 돌려준다. 외부 페이지 장애가 링크 저장을 막지 않게 하기 위해서다.
  */
 @Slf4j
 @Component
@@ -33,7 +33,7 @@ public class PageFetcher {
 	public static final Duration TIMEOUT = Duration.ofSeconds(5);
 	public static final int MAX_BODY_BYTES = 1024 * 1024;
 	public static final int MAX_REDIRECTS = 3;
-	/** LLM에 넘길 본문 길이. 3줄 요약·서랍 추천에 충분하고 토큰 비용이 적은 정도. */
+	/** 결과에 담을 본문 앞부분의 최대 길이. */
 	public static final int MAX_TEXT_LENGTH = 3000;
 
 	private static final String USER_AGENT = "Mozilla/5.0 (compatible; LinkDrawerBot/1.0)";

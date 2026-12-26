@@ -15,14 +15,14 @@ import com.linkproject.link.event.LinkEnrichRequestedEvent;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 링크 보강 요청 이벤트(새 링크 저장·URL 변경)를 받아 자동 보강을 비동기로 시작한다 (F-AI-01).
+ * 링크 보강 요청 이벤트(새 링크 저장·URL 변경)를 받아 자동 보강을 비동기로 시작한다.
  *
  * <ul>
  *   <li>링크 저장·수정 트랜잭션이 커밋된 뒤에만 실행한다. 롤백되면 보강하지 않는다</li>
  *   <li>보강 전용 스레드 {@value #THREADS}개에서 돌린다. 앱 전체 {@code @EnableAsync}·기본 실행기를 바꾸지 않으려고
  *   이 클래스 안에 실행기를 둔다</li>
  *   <li>대기열({@value #QUEUE_CAPACITY}개)이 가득 차면 그 링크는 PENDING으로 남기고 로그만 남긴다.
- *   링크 저장 응답은 막지 않으며, 정보 새로고침(#40)으로 다시 보강할 수 있다</li>
+ *   링크 저장 응답은 막지 않는다</li>
  * </ul>
  */
 @Slf4j
@@ -47,7 +47,7 @@ public class LinkEnrichListener implements DisposableBean {
 
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void onEnrichRequested(LinkEnrichRequestedEvent event) {
-		executor.execute(() -> linkEnrichService.enrich(event.linkId(), event.memberId()));
+		executor.execute(() -> linkEnrichService.enrich(event.linkId()));
 	}
 
 	/** 앱 종료 시 진행 중인 보강을 잠깐 기다린다. 끝나지 않은 링크는 PENDING으로 남는다. */
