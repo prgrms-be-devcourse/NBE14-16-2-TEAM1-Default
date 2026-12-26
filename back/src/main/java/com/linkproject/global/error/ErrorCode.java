@@ -16,9 +16,6 @@ import org.springframework.http.HttpStatus;
  *   <tr><td>20~29</td><td>서랍</td><td>CollectionErrorCode</td></tr>
  *   <tr><td>30~39</td><td>링크</td><td>LinkErrorCode</td></tr>
  *   <tr><td>40~49</td><td>리마인드 (읽음·마감일·알림·브리핑)</td><td>ReminderErrorCode</td></tr>
- *   <tr><td>50~59</td><td>AI (보강·LLM)</td><td>AiErrorCode</td></tr>
- *   <tr><td>60~69</td><td>에이전트 (대화·제안)</td><td>AgentErrorCode</td></tr>
- *   <tr><td>70~79</td><td>할 일</td><td>TodoErrorCode</td></tr>
  *   <tr><td>90~99</td><td>관리자</td><td>AdminErrorCode</td></tr>
  * </table>
  *
