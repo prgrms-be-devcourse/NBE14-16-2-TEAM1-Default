@@ -6,23 +6,34 @@ package com.linkproject.global.error;
  * <pre>{@code
  * throw new BusinessException(LinkErrorCode.LINK_NOT_FOUND);
  *
- * // 실패 응답에 content가 필요한 경우 (예: 이동 중 URL 중복 → conflicts)
- * throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL, Map.of("conflicts", conflicts));
+ * // 상황에 따라 문구가 달라지는 경우. code와 HTTP 상태는 그대로다
+ * throw BusinessException.withMessage(AuthErrorCode.RESEND_LIMIT_EXCEEDED, "10시 30분 이후에 다시 요청해 주세요.");
+ *
+ * // 입력값 검증 실패(40000)를 직접 던지는 경우. 실패 응답의 content는 fieldErrors에만 쓴다
+ * throw new BusinessException(CommonErrorCode.INVALID_INPUT, new FieldErrorsContent(fieldErrors));
  * }</pre>
  */
 public class BusinessException extends RuntimeException {
 
 	private final ErrorCode errorCode;
-	private final Object content;
+	private final FieldErrorsContent content;
 
 	public BusinessException(ErrorCode errorCode) {
 		this(errorCode, null);
 	}
 
-	public BusinessException(ErrorCode errorCode, Object content) {
-		super(errorCode.getMessage());
+	public BusinessException(ErrorCode errorCode, FieldErrorsContent content) {
+		this(errorCode, errorCode.getMessage(), content);
+	}
+
+	private BusinessException(ErrorCode errorCode, String message, FieldErrorsContent content) {
+		super(message);
 		this.errorCode = errorCode;
 		this.content = content;
+	}
+
+	public static BusinessException withMessage(ErrorCode errorCode, String message) {
+		return new BusinessException(errorCode, message, null);
 	}
 
 	public ErrorCode getErrorCode() {
@@ -30,7 +41,7 @@ public class BusinessException extends RuntimeException {
 	}
 
 	/** 실패 응답의 content. 대부분 null이다. */
-	public Object getContent() {
+	public FieldErrorsContent getContent() {
 		return content;
 	}
 }
