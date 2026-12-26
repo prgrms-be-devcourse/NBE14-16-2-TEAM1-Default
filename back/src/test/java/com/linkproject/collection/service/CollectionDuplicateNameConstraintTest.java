@@ -53,11 +53,11 @@ class CollectionDuplicateNameConstraintTest {
 
 	@Test
 	void 미리_확인을_지나쳐도_DB_유니크_제약에_걸리면_409다() {
-		collectionService.create(me.getId(), new CollectionCreateRequest("개발 공부"));
+		collectionService.create(me.getId(), new CollectionCreateRequest("개발 공부", null));
 		// 동시에 들어온 두 번째 요청이 첫 요청 저장 전에 중복 확인을 마친 상황
 		doReturn(false).when(collectionRepository).existsByMemberIdAndName(any(), anyString());
 
-		assertThatThrownBy(() -> collectionService.create(me.getId(), new CollectionCreateRequest("개발 공부")))
+		assertThatThrownBy(() -> collectionService.create(me.getId(), new CollectionCreateRequest("개발 공부", null)))
 				.isInstanceOfSatisfying(BusinessException.class, exception ->
 						assertThat(exception.getErrorCode()).isEqualTo(CollectionErrorCode.DUPLICATE_COLLECTION_NAME));
 	}
@@ -67,7 +67,7 @@ class CollectionDuplicateNameConstraintTest {
 		DataIntegrityViolationException other = violation("fk_collection_member");
 		doThrow(other).when(collectionRepository).saveAndFlush(any(Collection.class));
 
-		assertThatThrownBy(() -> collectionService.create(me.getId(), new CollectionCreateRequest("개발 공부")))
+		assertThatThrownBy(() -> collectionService.create(me.getId(), new CollectionCreateRequest("개발 공부", null)))
 				.isSameAs(other);
 	}
 

@@ -1,10 +1,16 @@
 package com.linkproject.collection.entity;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import com.linkproject.global.entity.BaseTimeEntity;
+import com.linkproject.global.entity.Color;
 import com.linkproject.member.entity.Member;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
@@ -40,6 +46,8 @@ public class Collection extends BaseTimeEntity {
 
 	public static final String DEFAULT_NAME = "미분류";
 	public static final int NAME_MAX_LENGTH = 20;
+	/** 회원 한 명이 가질 수 있는 서랍 수. 미분류 서랍도 센다. */
+	public static final int MAX_PER_MEMBER = 100;
 	/** 회원·이름 유니크 제약 이름. 저장 중 이 제약에 걸렸는지 구분할 때 쓴다. */
 	public static final String UK_MEMBER_NAME = "uk_collection_member_name";
 
@@ -54,23 +62,34 @@ public class Collection extends BaseTimeEntity {
 	@Column(name = "name", nullable = false, length = NAME_MAX_LENGTH)
 	private String name;
 
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	@Column(name = "color", nullable = false, length = 10)
+	private Color color;
+
 	@Column(name = "is_default", nullable = false)
 	private boolean isDefault;
 
-	private Collection(Member member, String name, boolean isDefault) {
+	private Collection(Member member, String name, Color color, boolean isDefault) {
 		this.member = member;
 		this.name = name.strip();
+		this.color = color;
 		this.isDefault = isDefault;
 	}
 
 	/** 사용자가 만드는 일반 서랍. 이름은 앞뒤 공백을 제거해 저장한다 (D-17). */
-	public static Collection create(Member member, String name) {
-		return new Collection(member, name, false);
+	public static Collection create(Member member, String name, Color color) {
+		return new Collection(member, name, color, false);
 	}
 
-	/** 가입할 때 회원마다 하나 만드는 기본 서랍 "미분류". */
+	/** 색상을 고르지 않은 일반 서랍. 회색으로 만든다. */
+	public static Collection create(Member member, String name) {
+		return create(member, name, Color.GRAY);
+	}
+
+	/** 가입할 때 회원마다 하나 만드는 기본 서랍 "미분류". 회색이다. */
 	public static Collection createDefault(Member member) {
-		return new Collection(member, DEFAULT_NAME, true);
+		return new Collection(member, DEFAULT_NAME, Color.GRAY, true);
 	}
 
 	/** 회원 ID. member는 지연 로딩이지만 ID만 꺼낼 때는 회원을 조회하지 않는다. */

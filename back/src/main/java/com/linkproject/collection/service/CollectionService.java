@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.linkproject.collection.dto.CollectionCreateRequest;
+import com.linkproject.collection.dto.CollectionDetailResponse;
+import com.linkproject.collection.dto.CollectionListResponse;
 import com.linkproject.collection.dto.CollectionResponse;
 import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.exception.CollectionErrorCode;
@@ -46,20 +48,28 @@ public class CollectionService {
 	/**
 	 * 서랍 만들기 (COL-01). 이름은 요청에서 앞뒤 공백을 지운 값이고, 대소문자는 구분한다 (D-17).
 	 *
-	 * <p>미분류를 포함한 내 서랍 중 같은 이름이 있으면 409 DUPLICATE_COLLECTION_NAME.
-	 * 동시에 같은 이름으로 두 번 요청해 미리 확인을 지나쳐도, DB 유니크 제약(회원·이름)에 걸리면 같은 409로 바꾼다.
+	 * <p>미분류를 포함한 내 서랍 중 같은 이름이 있으면 409 DUPLICATE_COLLECTION_NAME,
+	 * 미분류를 포함해 이미 100개면 409 COLLECTION_LIMIT_EXCEEDED.
+	 * 동시에 만들어도 100개를 넘지 않게, 기본 서랍 행을 먼저 잠그고 개수를 센다.
+	 * 이름 변경과 겹쳐 미리 확인을 지나쳐도, DB 유니크 제약(회원·이름)에 걸리면 같은 409로 바꾼다.
 	 * 다른 제약 위반은 이름 중복이 아니므로 바꾸지 않고 그대로 던진다.
 	 * 회원은 기본 서랍에서 꺼내 쓴다 (회원 Repository를 직접 쓰지 않기 위해서, 기본 서랍은 가입 때 반드시 생긴다).
 	 */
 	@Transactional
-	public CollectionResponse create(Long memberId, CollectionCreateRequest request) {
+	public CollectionDetailResponse create(Long memberId, CollectionCreateRequest request) {
+		Member member = collectionRepository.findDefaultByMemberIdForUpdate(memberId)
+				.orElseThrow(() -> noDefaultCollection(memberId))
+				.getMember();
 		if (collectionRepository.existsByMemberIdAndName(memberId, request.name())) {
 			throw new BusinessException(CollectionErrorCode.DUPLICATE_COLLECTION_NAME);
 		}
-		Member member = getDefaultCollection(memberId).getMember();
+		if (collectionRepository.countByMemberId(memberId) >= Collection.MAX_PER_MEMBER) {
+			throw new BusinessException(CollectionErrorCode.COLLECTION_LIMIT_EXCEEDED);
+		}
 		try {
-			Collection saved = collectionRepository.saveAndFlush(Collection.create(member, request.name()));
-			return CollectionResponse.from(saved);
+			Collection saved = collectionRepository.saveAndFlush(
+					Collection.create(member, request.name(), request.color()));
+			return CollectionDetailResponse.from(saved, 0);
 		} catch (DataIntegrityViolationException exception) {
 			if (isDuplicateName(exception)) {
 				throw new BusinessException(CollectionErrorCode.DUPLICATE_COLLECTION_NAME);
@@ -82,10 +92,11 @@ public class CollectionService {
 	}
 
 	/** 내 서랍 목록 (COL-02). 미분류가 맨 위, 나머지는 최근 생성순. 페이징 없음. */
-	public List<CollectionResponse> getMyCollections(Long memberId) {
-		return collectionRepository.findAllByMemberIdOrderByDefaultFirst(memberId).stream()
+	public CollectionListResponse getMyCollections(Long memberId) {
+		List<CollectionResponse> items = collectionRepository.findAllByMemberIdOrderByDefaultFirst(memberId).stream()
 				.map(CollectionResponse::from)
 				.toList();
+		return new CollectionListResponse(items);
 	}
 
 	/**
@@ -94,7 +105,11 @@ public class CollectionService {
 	 */
 	public Collection getDefaultCollection(Long memberId) {
 		return collectionRepository.findDefaultByMemberId(memberId)
-				.orElseThrow(() -> new IllegalStateException("기본 서랍이 없는 회원입니다. memberId=" + memberId));
+				.orElseThrow(() -> noDefaultCollection(memberId));
+	}
+
+	private static IllegalStateException noDefaultCollection(Long memberId) {
+		return new IllegalStateException("기본 서랍이 없는 회원입니다. memberId=" + memberId);
 	}
 
 	/** 내 서랍 하나. 없거나 남의 서랍이면 존재 자체를 숨기고 404로 처리한다. */

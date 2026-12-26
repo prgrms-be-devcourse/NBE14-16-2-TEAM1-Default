@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -19,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.linkproject.collection.entity.Collection;
 import com.linkproject.global.support.TestMembers;
 
-/** 이슈 #20: POST·GET /api/collections 응답 형식(201·200)과 입력값·중복·미인증(401) 에러 응답. */
+/** 이슈 #20·#94: POST·GET /api/collections 응답 형식(201·200)과 입력값·중복·미인증(401) 에러 응답. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -40,12 +42,38 @@ class CollectionControllerTest {
 
 	@Test
 	void 서랍을_만들면_201과_만든_서랍을_돌려준다() throws Exception {
-		create("{\"name\": \"  개발 공부  \"}")
+		create("{\"name\": \"  개발 공부  \", \"color\": \"BLUE\"}")
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.code").value(200))
 				.andExpect(jsonPath("$.content.collectionId").isNumber())
 				.andExpect(jsonPath("$.content.name").value("개발 공부"))
-				.andExpect(jsonPath("$.content.isDefault").value(false));
+				.andExpect(jsonPath("$.content.color").value("BLUE"))
+				.andExpect(jsonPath("$.content.isDefault").value(false))
+				.andExpect(jsonPath("$.content.linkCount").value(0))
+				.andExpect(jsonPath("$.content.createdAt").isNotEmpty());
+	}
+
+	@Test
+	void 색상을_보내지_않으면_GRAY다() throws Exception {
+		create("{\"name\": \"개발 공부\"}")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.content.color").value("GRAY"));
+	}
+
+	@Test
+	void 없는_색상이면_400이다() throws Exception {
+		create("{\"name\": \"개발 공부\", \"color\": \"BLACK\"}")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value(40001));
+	}
+
+	/** 숫자를 받으면 "몇 번째 색상"으로 해석되어 엉뚱한 색이 저장된다. */
+	@ParameterizedTest
+	@ValueSource(strings = {"1", "\"1\""})
+	void 색상을_숫자로_보내면_400이다(String color) throws Exception {
+		create("{\"name\": \"개발 공부\", \"color\": " + color + "}")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value(40001));
 	}
 
 	@Test
@@ -89,11 +117,12 @@ class CollectionControllerTest {
 		mockMvc.perform(get("/api/collections").with(login))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.code").value(200))
-				.andExpect(jsonPath("$.content.length()").value(2))
-				.andExpect(jsonPath("$.content[0].name").value(Collection.DEFAULT_NAME))
-				.andExpect(jsonPath("$.content[0].isDefault").value(true))
-				.andExpect(jsonPath("$.content[1].name").value("개발 공부"))
-				.andExpect(jsonPath("$.content[1].isDefault").value(false));
+				.andExpect(jsonPath("$.content.items.length()").value(2))
+				.andExpect(jsonPath("$.content.items[0].name").value(Collection.DEFAULT_NAME))
+				.andExpect(jsonPath("$.content.items[0].isDefault").value(true))
+				.andExpect(jsonPath("$.content.items[1].name").value("개발 공부"))
+				.andExpect(jsonPath("$.content.items[1].color").value("GRAY"))
+				.andExpect(jsonPath("$.content.items[1].isDefault").value(false));
 	}
 
 	@Test
