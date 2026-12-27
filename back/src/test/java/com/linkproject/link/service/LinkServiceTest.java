@@ -80,11 +80,13 @@ class LinkServiceTest {
 	}
 
 	@Test
-	void 같은_서랍에_표기만_다른_같은_URL은_저장할_수_없다() {
-		linkService.create(me.getId(), new LinkCreateRequest("https://spring.io/blog", null, null, null));
+	void 같은_서랍에_같은_URL을_여러_번_저장할_수_있다() {
+		LinkCreateRequest request = new LinkCreateRequest("https://spring.io/blog", null, null, null);
 
-		assertErrorCode(() -> linkService.create(me.getId(),
-			new LinkCreateRequest("HTTPS://Spring.io/blog/", null, null, null)), LinkErrorCode.DUPLICATE_LINK_URL);
+		Long first = linkService.create(me.getId(), request).linkId();
+		Long second = linkService.create(me.getId(), request).linkId();
+
+		assertThat(second).isNotEqualTo(first);
 	}
 
 	@Test

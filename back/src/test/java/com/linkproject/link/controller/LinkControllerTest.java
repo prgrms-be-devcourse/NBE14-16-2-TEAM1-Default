@@ -88,18 +88,6 @@ class LinkControllerTest {
 	}
 
 	@Test
-	void 같은_서랍에_같은_URL이_있으면_409다() throws Exception {
-		linkService.create(me.getId(), new LinkCreateRequest("https://spring.io/blog", null, null, null));
-
-		mockMvc.perform(post("/api/links").with(login)
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"url\": \"https://spring.io/blog\"}"))
-			.andExpect(status().isConflict())
-			.andExpect(jsonPath("$.code").value(40930))
-			.andExpect(jsonPath("$.message").value("이미 서랍에 저장된 URL입니다."));
-	}
-
-	@Test
 	void 내_링크를_상세_조회하면_200과_링크를_돌려준다() throws Exception {
 		Long linkId = linkService.create(me.getId(),
 			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", null, null)).linkId();
@@ -157,19 +145,5 @@ class LinkControllerTest {
 				.content("{\"title\": \"새 제목\"}"))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.code").value(40430));
-	}
-
-	@Test
-	void 같은_서랍에_있는_URL로_수정하면_409다() throws Exception {
-		linkService.create(me.getId(), new LinkCreateRequest("https://spring.io/blog", null, null, null));
-		Long linkId = linkService.create(me.getId(),
-			new LinkCreateRequest("https://kotlinlang.org", null, null, null)).linkId();
-
-		mockMvc.perform(patch("/api/links/{linkId}", linkId).with(login)
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"url\": \"https://spring.io/blog\"}"))
-			.andExpect(status().isConflict())
-			.andExpect(jsonPath("$.code").value(40930))
-			.andExpect(jsonPath("$.message").value("이미 서랍에 저장된 URL입니다."));
 	}
 }

@@ -2,13 +2,10 @@ package com.linkproject.link.service;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -28,7 +25,6 @@ import com.linkproject.link.dto.LinkDetailResponse;
 import com.linkproject.link.dto.LinkSummary;
 import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.entity.Link;
-import com.linkproject.link.entity.LinkSource;
 import com.linkproject.link.event.LinkEnrichRequestedEvent;
 import com.linkproject.link.exception.LinkErrorCode;
 import com.linkproject.link.repository.LinkRepository;
@@ -59,19 +55,10 @@ public class LinkService {
 			? collectionService.getDefaultCollection(memberId)
 			: collectionService.getMyCollection(memberId, request.collectionId());
 
-		String urlHash = toUrlHash(request.url());
-		if (linkRepository.existsByCollectionIdAndUrlHash(collection.getId(), urlHash)) {
-			throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL);
-		}
+		validateUrl(request.url());
 
-		Link link = Link.create(collection.getMember(), collection, request.url(), urlHash,
-			request.title(), request.memo(), LinkSource.MANUAL);
-		Link saved;
-		try {
-			saved = linkRepository.saveAndFlush(link);
-		} catch (DataIntegrityViolationException exception) {
-			throw translateDuplicateUrl(exception);
-		}
+		Link saved = linkRepository.save(
+			Link.create(collection.getMember(), collection, request.url(), request.title(), request.memo()));
 		eventPublisher.publishEvent(new LinkEnrichRequestedEvent(saved.getId()));
 		return LinkDetailResponse.from(saved, LocalDate.now());
 	}
@@ -95,7 +82,7 @@ public class LinkService {
 
 	/**
 	 * 링크 수정 (LINK-04). 보낸 값만 바꾸고, 없거나 남의 링크면 40430.
-	 * URL이 바뀌면 같은 서랍 안 중복을 다시 검사하고(40930), 보강을 처음부터 다시 한다 (커밋 뒤 자동 보강 이벤트 발행).
+	 * URL이 바뀌면 보강을 처음부터 다시 한다 (커밋 뒤 자동 보강 이벤트 발행).
 	 */
 	@Transactional
 	public LinkDetailResponse update(Long memberId, Long linkId, LinkUpdateRequest request) {
@@ -110,11 +97,7 @@ public class LinkService {
 			link.changeMemo(request.memo());
 		}
 		// 수정 시각(updatedAt)은 DB에 반영할 때 채워지므로, 응답을 만들기 전에 반영한다
-		try {
-			linkRepository.flush();
-		} catch (DataIntegrityViolationException exception) {
-			throw translateDuplicateUrl(exception);
-		}
+		linkRepository.flush();
 		return LinkDetailResponse.from(link, LocalDate.now());
 	}
 
@@ -171,41 +154,23 @@ public class LinkService {
 	}
 
 	/**
-	 * 정규화한 URL이 지금과 같으면 그대로 두고, 다르면 같은 서랍 안 중복을 검사한 뒤 바꾼다.
+	 * URL이 지금과 같으면 그대로 두고, 다르면 바꾼다.
 	 *
 	 * @return URL을 바꿨으면 true
 	 */
 	private boolean changeUrl(Link link, String url) {
-		String urlHash = toUrlHash(url);
-		if (urlHash.equals(link.getUrlHash())) {
+		validateUrl(url);
+		if (link.getUrl().equals(url.strip())) {
 			return false;
 		}
-		if (linkRepository.existsByCollectionIdAndUrlHash(link.getCollectionId(), urlHash)) {
-			throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL);
-		}
-		link.changeUrl(url, urlHash);
+		link.changeUrl(url);
 		return true;
 	}
 
-	/**
-	 * 같은 서랍·같은 URL 유니크 제약에 걸렸으면 409 DUPLICATE_LINK_URL로 바꾼다.
-	 * 동시에 들어온 두 요청이 미리 하는 중복 검사를 함께 지나친 경우다. 다른 제약 위반은 그대로 둔다.
-	 * DB마다 제약 이름 앞뒤에 스키마·테이블 이름이나 대문자 표기가 붙어서, 대소문자 없이 포함 여부로 본다.
-	 */
-	static RuntimeException translateDuplicateUrl(DataIntegrityViolationException exception) {
-		for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-			if (cause instanceof ConstraintViolationException violation && violation.getConstraintName() != null
-				&& violation.getConstraintName().toLowerCase(Locale.ROOT).contains(Link.UK_COLLECTION_URL_HASH)) {
-				return new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL);
-			}
-		}
-		return exception;
-	}
-
 	/** http·https가 아니거나 호스트가 잘못된 URL은 INVALID_URL(40030)로 바꾼다. */
-	private String toUrlHash(String url) {
+	private void validateUrl(String url) {
 		try {
-			return UrlNormalizer.hash(url);
+			UrlNormalizer.validate(url);
 		} catch (IllegalArgumentException exception) {
 			throw new BusinessException(LinkErrorCode.INVALID_URL);
 		}

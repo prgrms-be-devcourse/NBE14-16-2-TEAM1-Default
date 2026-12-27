@@ -25,7 +25,6 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -45,10 +44,6 @@ import lombok.NoArgsConstructor;
 @DynamicUpdate
 @Table(
 	name = "link",
-	uniqueConstraints = {
-		// 같은 서랍 안에서 정규화한 URL이 같으면 저장할 수 없다
-		@UniqueConstraint(name = Link.UK_COLLECTION_URL_HASH, columnNames = {"collection_id", "url_hash"})
-	},
 	indexes = {
 		// 서랍별 최근 등록순 목록
 		@Index(name = "idx_link_collection_created", columnList = "collection_id, created_at"),
@@ -67,8 +62,6 @@ public class Link extends BaseTimeEntity {
 	public static final int URL_MAX_LENGTH = 2048;
 	public static final int TITLE_MAX_LENGTH = 100;
 	public static final int MEMO_MAX_LENGTH = 500;
-	/** 서랍·URL 유니크 제약 이름. 저장 중 이 제약에 걸렸는지 구분할 때 쓴다. */
-	public static final String UK_COLLECTION_URL_HASH = "uk_link_collection_url_hash";
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -85,10 +78,6 @@ public class Link extends BaseTimeEntity {
 	/** 회원이 입력한 원본 URL */
 	@Column(name = "url", nullable = false, length = URL_MAX_LENGTH)
 	private String url;
-
-	/** 정규화한 URL의 SHA-256 (16진수 64자). 중복 판단에 쓴다 */
-	@Column(name = "url_hash", nullable = false, length = 64)
-	private String urlHash;
 
 	@Column(name = "title", nullable = false, length = TITLE_MAX_LENGTH)
 	private String title;
@@ -110,26 +99,18 @@ public class Link extends BaseTimeEntity {
 	@Column(name = "enrich_status", nullable = false, length = 10)
 	private EnrichStatus enrichStatus;
 
-	@Enumerated(EnumType.STRING)
-	@JdbcTypeCode(SqlTypes.VARCHAR)
-	@Column(name = "source", nullable = false, length = 10)
-	private LinkSource source;
-
 	@Column(name = "is_favorite", nullable = false)
 	private boolean favorite;
 
 	@Column(name = "due_date")
 	private LocalDate dueDate;
 
-	private Link(Member member, Collection collection, String url, String urlHash, String title, String memo,
-		LinkSource source) {
+	private Link(Member member, Collection collection, String url, String title, String memo) {
 		this.member = member;
 		this.collection = collection;
 		this.url = url;
-		this.urlHash = urlHash;
 		this.title = title;
 		this.memo = memo;
-		this.source = source;
 		this.enrichStatus = EnrichStatus.PENDING;
 		this.favorite = false;
 	}
@@ -140,17 +121,15 @@ public class Link extends BaseTimeEntity {
 	 * @param member     링크를 저장하는 회원
 	 * @param collection 링크를 담을 서랍 (CollectionService.getMyCollection·getDefaultCollection으로 받은 내 서랍)
 	 * @param url        앞뒤 공백을 지우고 저장한다
-	 * @param urlHash    {@link com.linkproject.link.util.UrlNormalizer#hash(String)}로 만든 값
 	 * @param title      비어 있으면 URL 앞 100자로 채운다
 	 * @throws IllegalArgumentException 서랍 주인이 member가 아닌 경우 (남의 서랍에 링크가 들어가지 않게 막는다)
 	 */
-	public static Link create(Member member, Collection collection, String url, String urlHash, String title,
-		String memo, LinkSource source) {
+	public static Link create(Member member, Collection collection, String url, String title, String memo) {
 		if (!Objects.equals(collection.getMemberId(), member.getId())) {
 			throw new IllegalArgumentException("다른 회원의 서랍에는 링크를 저장할 수 없습니다.");
 		}
 		String trimmedUrl = url.strip();
-		return new Link(member, collection, trimmedUrl, urlHash, titleOrUrl(title, trimmedUrl), memo, source);
+		return new Link(member, collection, trimmedUrl, titleOrUrl(title, trimmedUrl), memo);
 	}
 
 	/** 회원 ID. member는 지연 로딩이지만 ID만 꺼낼 때는 회원을 조회하지 않는다. */
@@ -179,15 +158,12 @@ public class Link extends BaseTimeEntity {
 	}
 
 	/**
-	 * URL을 바꾸고 보강을 처음부터 다시 하도록 되돌린다 (LINK-04). 실제 보강 실행은 #38에서 한다.
+	 * URL을 바꾸고 보강을 처음부터 다시 하도록 되돌린다 (LINK-04).
 	 * 제목이 비어 있어 URL로 채워 둔 링크라면 제목도 새 URL로 바꾼다.
-	 *
-	 * @param urlHash {@link com.linkproject.link.util.UrlNormalizer#hash(String)}로 만든 새 URL의 값
 	 */
-	public void changeUrl(String url, String urlHash) {
+	public void changeUrl(String url) {
 		boolean titleIsUrl = title.equals(titleOrUrl(null, this.url));
 		this.url = url.strip();
-		this.urlHash = urlHash;
 		if (titleIsUrl) {
 			this.title = titleOrUrl(null, this.url);
 		}

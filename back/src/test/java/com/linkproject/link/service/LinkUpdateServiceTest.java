@@ -104,17 +104,17 @@ class LinkUpdateServiceTest {
 	}
 
 	@Test
-	void 같은_서랍에_같은_URL이_있으면_중복이다() {
+	void 같은_서랍에_있는_URL로도_바꿀_수_있다() {
 		save("https://kotlinlang.org", null, null);
 
-		assertErrorCode(() -> update("https://kotlinlang.org", null, null), LinkErrorCode.DUPLICATE_LINK_URL);
+		assertThat(update("https://kotlinlang.org", null, null).url()).isEqualTo("https://kotlinlang.org");
 	}
 
 	@Test
-	void 자기_자신과_같은_URL로_바꾸면_중복이_아니다() {
+	void 지금과_같은_URL을_보내면_보강을_다시_하지_않는다() {
 		execute("update link set enrich_status = 'DONE' where id = :id");
 
-		LinkDetailResponse response = update("HTTPS://Spring.io/blog", null, null);
+		LinkDetailResponse response = update("https://spring.io/blog", null, null);
 
 		assertThat(response.url()).isEqualTo("https://spring.io/blog");
 		assertThat(response.enrichStatus()).isEqualTo(EnrichStatus.DONE);
