@@ -117,4 +117,11 @@ public class CollectionService {
 		return collectionRepository.findByIdAndMemberId(collectionId, memberId)
 				.orElseThrow(() -> new BusinessException(CollectionErrorCode.COLLECTION_NOT_FOUND));
 	}
+
+	/** 내 서랍을 잠그고 가져온다. 링크 개수 제한을 확인할 때만 쓴다. 없거나 남의 서랍이면 404로 처리한다. */
+	@Transactional
+	public Collection getMyCollectionForUpdate(Long memberId, Long collectionId) {
+		return collectionRepository.findByIdAndMemberIdForUpdate(collectionId, memberId)
+			.orElseThrow(() -> new BusinessException(CollectionErrorCode.COLLECTION_NOT_FOUND));
+	}
 }
