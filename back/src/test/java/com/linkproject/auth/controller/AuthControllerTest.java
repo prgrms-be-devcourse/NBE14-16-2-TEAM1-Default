@@ -76,7 +76,7 @@ class AuthControllerTest {
 		signup("USER@example.com", "Password1!", "다른이")
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value(40910))
-			.andExpect(jsonPath("$.message").value("이미 가입된 이메일입니다."))
+			.andExpect(jsonPath("$.message").value("이미 사용 중인 이메일입니다."))
 			.andExpect(jsonPath("$.content").value(Matchers.nullValue()));
 	}
 

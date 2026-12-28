@@ -45,9 +45,9 @@ public class AuthController {
 		content = @Content(examples = @ExampleObject(value = "{\"code\":40000,\"message\":\"입력값이 올바르지 않습니다.\","
 			+ "\"content\":{\"fieldErrors\":[{\"field\":\"password\","
 			+ "\"reason\":\"비밀번호는 8~20자이며 영문·숫자·특수문자를 각각 1개 이상 포함해야 합니다.\"}]}}")))
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "이미 가입된 이메일",
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "이미 사용 중인 이메일",
 		content = @Content(examples = @ExampleObject(
-			value = "{\"code\":40910,\"message\":\"이미 가입된 이메일입니다.\",\"content\":null}")))
+			value = "{\"code\":40910,\"message\":\"이미 사용 중인 이메일입니다.\",\"content\":null}")))
 	@PostMapping("/signup")
 	public ResponseEntity<ApiResponse<SignupResponse>> signup(@Valid @RequestBody SignupRequest request) {
 		Long memberId = memberService.signup(request.email(), request.password(), request.nickname());
@@ -67,9 +67,12 @@ public class AuthController {
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "이메일 또는 비밀번호가 틀림",
 		content = @Content(examples = @ExampleObject(
 			value = "{\"code\":40115,\"message\":\"이메일 또는 비밀번호가 올바르지 않습니다.\",\"content\":null}")))
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "정지된 회원",
-		content = @Content(examples = @ExampleObject(
-			value = "{\"code\":40315,\"message\":\"정지된 회원입니다.\",\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "탈퇴 유예 중이거나 정지된 회원",
+		content = @Content(examples = {
+			@ExampleObject(name = "40316 탈퇴 유예",
+				value = "{\"code\":40316,\"message\":\"탈퇴 유예 중인 회원입니다.\",\"content\":null}"),
+			@ExampleObject(name = "40315 정지",
+				value = "{\"code\":40315,\"message\":\"정지된 회원입니다.\",\"content\":null}")}))
 	@PostMapping("/login")
 	public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
 		return tokenResponse(authService.login(request.email(), request.password()));
@@ -89,9 +92,12 @@ public class AuthController {
 				value = "{\"code\":40116,\"message\":\"로그인이 만료되었습니다. 다시 로그인해 주세요.\",\"content\":null}"),
 			@ExampleObject(name = "40117 이미 사용됨", value = "{\"code\":40117,"
 				+ "\"message\":\"이미 사용된 토큰입니다. 보안을 위해 모든 기기에서 로그아웃했습니다.\",\"content\":null}")}))
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "정지된 회원",
-		content = @Content(examples = @ExampleObject(
-			value = "{\"code\":40315,\"message\":\"정지된 회원입니다.\",\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "탈퇴 유예 중이거나 정지된 회원",
+		content = @Content(examples = {
+			@ExampleObject(name = "40316 탈퇴 유예",
+				value = "{\"code\":40316,\"message\":\"탈퇴 유예 중인 회원입니다.\",\"content\":null}"),
+			@ExampleObject(name = "40315 정지",
+				value = "{\"code\":40315,\"message\":\"정지된 회원입니다.\",\"content\":null}")}))
 	@PostMapping("/refresh")
 	public ResponseEntity<ApiResponse<LoginResponse>> refresh(
 		@Parameter(hidden = true) @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken) {

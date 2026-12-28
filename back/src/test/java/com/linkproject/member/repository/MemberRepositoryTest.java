@@ -29,6 +29,9 @@ class MemberRepositoryTest {
 		assertThat(saved.getId()).isNotNull();
 		assertThat(saved.getRole()).isEqualTo(Role.USER);
 		assertThat(saved.getStatus()).isEqualTo(MemberStatus.ACTIVE);
+		assertThat(saved.isEmailNotificationEnabled()).isTrue();
+		assertThat(saved.getProfileImage()).isNull();
+		assertThat(saved.getLastAccessAt()).isNull();
 		assertThat(saved.getCreatedAt()).isNotNull();
 		assertThat(saved.getUpdatedAt()).isNotNull();
 	}
@@ -48,6 +51,13 @@ class MemberRepositoryTest {
 
 		assertThatThrownBy(() -> memberRepository.saveAndFlush(Member.create("user@test.com", "{bcrypt}hash", "다른이")))
 				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void 소셜_회원은_비밀번호_없이_저장할_수_있다() {
+		Member saved = memberRepository.saveAndFlush(Member.create("social@test.com", null, "링크왕"));
+
+		assertThat(saved.getPassword()).isNull();
 	}
 
 	@Test
