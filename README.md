@@ -187,6 +187,7 @@ API를 만들 때 자물쇠와 아래 응답은 자동으로 붙으므로 Contro
 |---|---|
 | 400 (40000) | 요청 본문이 있는 API |
 | 401 (40100·40101·40102), 403 (40315) | `PUBLIC_PATHS`에 없는 API |
+| 403 (40300) | `/api/admin/**` |
 
 직접 적는 것은 `@Tag`, `@Operation(summary)`, 도메인 에러(404·409 등)의 예시다. `@Tag` 이름은 Auth, Member, Collection, Link, Reminder, Todo, Agent, Briefing, Admin 중에서 쓴다. (`SpringDocConfig`)
 
@@ -255,7 +256,8 @@ mockMvc.perform(get("/api/links/{linkId}", linkId).with(testMembers.loginAs(othe
 ```
 
 - `@LoginMember`를 쓰지 않는 테스트는 클래스에 `@WithMockUser`만 붙여도 된다.
-- ADMIN 회원과 정지 회원은 아직 만들 수 없고 #50, #51에서 추가한다.
+- 관리자 API는 `testMembers.createAdmin()`으로 만든 회원으로 로그인해서 테스트한다.
+- 정지 회원은 아직 만들 수 없고 #51에서 추가한다.
 
 ## 브랜치·협업 규칙
 
