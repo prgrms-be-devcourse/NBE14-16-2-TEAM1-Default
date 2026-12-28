@@ -3,6 +3,8 @@ package com.linkproject.auth.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDateTime;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -102,8 +104,25 @@ class AuthServiceTest {
 	}
 
 	@Test
-	void 탈퇴_회원은_INVALID_CREDENTIALS다() {
-		ReflectionTestUtils.setField(member, "status", MemberStatus.WITHDRAWN);
+	void 탈퇴_유예_회원은_비밀번호가_맞을_때만_WITHDRAWAL_PENDING이다() {
+		withdraw(LocalDateTime.now().minusDays(30).plusMinutes(1));
+
+		assertLoginFails(EMAIL, PASSWORD, AuthErrorCode.WITHDRAWAL_PENDING);
+		assertLoginFails(EMAIL, "Wrong1234!", AuthErrorCode.INVALID_CREDENTIALS);
+		assertThat(member.getLastLoginAt()).isNull();
+	}
+
+	@Test
+	void 탈퇴_유예와_정지에_둘_다_해당하면_WITHDRAWAL_PENDING이다() {
+		withdraw(LocalDateTime.now());
+		ReflectionTestUtils.setField(member, "status", MemberStatus.SUSPENDED);
+
+		assertLoginFails(EMAIL, PASSWORD, AuthErrorCode.WITHDRAWAL_PENDING);
+	}
+
+	@Test
+	void 탈퇴한_지_30일이_지나면_INVALID_CREDENTIALS다() {
+		withdraw(LocalDateTime.now().minusDays(30));
 
 		assertLoginFails(EMAIL, PASSWORD, AuthErrorCode.INVALID_CREDENTIALS);
 	}
@@ -124,6 +143,10 @@ class AuthServiceTest {
 		authService.refresh(refreshToken);
 		entityManager.flush();
 		assertChangedByOtherRequest();
+	}
+
+	private void withdraw(LocalDateTime withdrawnAt) {
+		ReflectionTestUtils.setField(member, "withdrawnAt", withdrawnAt);
 	}
 
 	private void assertChangedByOtherRequest() {

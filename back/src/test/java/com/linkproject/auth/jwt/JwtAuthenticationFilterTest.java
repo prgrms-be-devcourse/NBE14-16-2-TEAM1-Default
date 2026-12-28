@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -127,10 +128,16 @@ class JwtAuthenticationFilterTest {
 	}
 
 	@Test
-	void 탈퇴했거나_없는_회원의_토큰은_40102다() throws Exception {
-		ReflectionTestUtils.setField(member, "status", MemberStatus.WITHDRAWN);
-		expectFail(callWith("Bearer " + token), 401, 40102);
+	void 탈퇴_유예_회원은_정지됐어도_40316이다() throws Exception {
+		ReflectionTestUtils.setField(member, "withdrawnAt", LocalDateTime.now());
+		expectFail(callWith("Bearer " + token), 403, 40316);
 
+		ReflectionTestUtils.setField(member, "status", MemberStatus.SUSPENDED);
+		expectFail(callWith("Bearer " + token), 403, 40316);
+	}
+
+	@Test
+	void 없는_회원의_토큰은_40102다() throws Exception {
 		String unknown = jwtTokenProvider.createAccessToken(999_999L, Role.USER);
 		expectFail(callWith("Bearer " + unknown), 401, 40102);
 	}

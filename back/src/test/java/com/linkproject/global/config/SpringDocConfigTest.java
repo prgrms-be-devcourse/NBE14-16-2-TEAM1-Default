@@ -65,7 +65,7 @@ class SpringDocConfigTest {
 
 		apiDocs()
 			.andExpect(jsonPath(responses + "['401'].$ref").value("#/components/responses/Unauthorized"))
-			.andExpect(jsonPath(responses + "['403'].$ref").value("#/components/responses/Suspended"))
+			.andExpect(jsonPath(responses + "['403'].$ref").value("#/components/responses/MemberBlocked"))
 			// 요청 본문이 없는 API에는 400을 붙이지 않는다
 			.andExpect(jsonPath(responses + "['400']").doesNotExist());
 	}
@@ -108,7 +108,7 @@ class SpringDocConfigTest {
 				.value(Matchers.contains(40030, 40000)))
 			.andExpect(jsonPath(responses + "['400']" + json + ".examples['40030 올바른 URL이 아닙니다.']").exists())
 			.andExpect(jsonPath(responses + "['403']" + json + ".examples[*].value.code")
-				.value(Matchers.contains(40300, 40315)))
+				.value(Matchers.contains(40300, 40316, 40315)))
 			// example과 examples는 함께 쓸 수 없다 (OpenAPI 규칙)
 			.andExpect(jsonPath(responses + "['400']" + json).value(Matchers.not(Matchers.hasKey("example"))));
 	}

@@ -8,9 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.linkproject.auth.exception.AuthErrorCode;
 import com.linkproject.auth.jwt.JwtTokenProvider;
+import com.linkproject.auth.policy.MemberStatusPolicy;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.member.entity.Member;
-import com.linkproject.member.entity.MemberStatus;
 import com.linkproject.member.service.MemberService;
 
 /**
@@ -43,22 +43,22 @@ public class AuthService {
 	 * <ul>
 	 *   <li>이메일과 비밀번호 중 무엇이 틀렸는지 구분하지 않고 INVALID_CREDENTIALS로 응답한다.
 	 *       비밀번호가 없는 소셜 회원도 같다</li>
-	 *   <li>정지 여부는 비밀번호가 맞을 때만 알려 준다 (USER_SUSPENDED)</li>
+	 *   <li>탈퇴한 지 30일이 지난 회원은 되살릴 수 없으므로 없는 회원처럼 응답한다</li>
+	 *   <li>탈퇴 유예(WITHDRAWAL_PENDING)와 정지(USER_SUSPENDED)는 비밀번호가 맞을 때만 알려 준다</li>
 	 * </ul>
 	 */
 	@Transactional
 	public IssuedTokens login(String email, String rawPassword) {
+		LocalDateTime now = LocalDateTime.now();
 		Member member = memberService.findByEmail(email).orElse(null);
 		boolean hasPassword = member != null && member.getPassword() != null;
 		boolean matches = passwordEncoder.matches(rawPassword, hasPassword ? member.getPassword() : dummyPassword);
-		if (!hasPassword || !matches || member.getStatus() == MemberStatus.WITHDRAWN) {
+		if (!hasPassword || !matches || member.isWithdrawalGraceOver(now)) {
 			throw new BusinessException(AuthErrorCode.INVALID_CREDENTIALS);
 		}
-		if (!member.isActive()) {
-			throw new BusinessException(AuthErrorCode.USER_SUSPENDED);
-		}
+		MemberStatusPolicy.checkUsable(member);
 
-		member.updateLastLoginAt(LocalDateTime.now());
+		member.updateLastLoginAt(now);
 		return issueTokens(member, refreshTokenService.issue(member));
 	}
 

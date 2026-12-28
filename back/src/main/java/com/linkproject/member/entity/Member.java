@@ -1,5 +1,6 @@
 package com.linkproject.member.entity;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 import org.hibernate.annotations.DynamicUpdate;
@@ -37,6 +38,8 @@ public class Member extends BaseTimeEntity {
 
 	public static final int EMAIL_MAX_LENGTH = 100;
 	public static final int NICKNAME_MAX_LENGTH = 10;
+	/** 탈퇴한 뒤 계정을 되살릴 수 있는 기간. */
+	public static final Duration WITHDRAWAL_GRACE_PERIOD = Duration.ofDays(30);
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -78,6 +81,7 @@ public class Member extends BaseTimeEntity {
 	@Column(name = "last_access_at")
 	private LocalDateTime lastAccessAt;
 
+	/** 탈퇴를 요청한 시각. null이면 탈퇴하지 않은 회원이다. 탈퇴해도 status는 바꾸지 않는다. */
 	@Column(name = "withdrawn_at")
 	private LocalDateTime withdrawnAt;
 
@@ -100,7 +104,18 @@ public class Member extends BaseTimeEntity {
 		this.lastLoginAt = loginAt;
 	}
 
+	/** 정지되지 않았는지. 탈퇴 여부는 {@link #isWithdrawn()}으로 따로 확인한다. */
 	public boolean isActive() {
 		return status == MemberStatus.ACTIVE;
+	}
+
+	/** 탈퇴를 요청했는지. 유예 기간이 지났지만 아직 삭제되지 않은 회원도 포함한다. */
+	public boolean isWithdrawn() {
+		return withdrawnAt != null;
+	}
+
+	/** 탈퇴한 지 30일이 지나 되살릴 수 없는지. */
+	public boolean isWithdrawalGraceOver(LocalDateTime now) {
+		return withdrawnAt != null && !now.isBefore(withdrawnAt.plus(WITHDRAWAL_GRACE_PERIOD));
 	}
 }

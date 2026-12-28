@@ -185,11 +185,14 @@ class RefreshTokenServiceTest {
 	}
 
 	@Test
-	void 탈퇴_회원은_INVALID_REFRESH_TOKEN이다() {
+	void 탈퇴_유예_회원은_정지됐어도_WITHDRAWAL_PENDING이고_토큰은_폐기하지_않는다() {
 		String token = refreshTokenService.issue(member);
-		changeStatus(MemberStatus.WITHDRAWN);
+		ReflectionTestUtils.setField(member, "withdrawnAt", LocalDateTime.now());
+		changeStatus(MemberStatus.SUSPENDED);
 
-		assertRefreshFails(token, AuthErrorCode.INVALID_REFRESH_TOKEN);
+		assertRefreshFails(token, AuthErrorCode.WITHDRAWAL_PENDING);
+
+		assertThat(find(token).getRevokedAt()).isNull();
 	}
 
 	@Test

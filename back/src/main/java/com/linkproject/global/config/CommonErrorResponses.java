@@ -30,7 +30,7 @@ final class CommonErrorResponses {
 
 	private static final String INVALID_INPUT = "InvalidInput";
 	private static final String UNAUTHORIZED = "Unauthorized";
-	private static final String SUSPENDED = "Suspended";
+	private static final String MEMBER_BLOCKED = "MemberBlocked";
 
 	private CommonErrorResponses() {
 	}
@@ -42,11 +42,12 @@ final class CommonErrorResponses {
 		components
 			.addResponses(INVALID_INPUT, response("입력값 오류", CommonErrorCode.INVALID_INPUT, fieldErrors))
 			.addResponses(UNAUTHORIZED, response("토큰이 없거나 만료·위조됨", CommonErrorCode.UNAUTHORIZED, null))
-			.addResponses(SUSPENDED, response("정지된 회원", AuthErrorCode.USER_SUSPENDED, null));
+			.addResponses(MEMBER_BLOCKED, response("탈퇴 유예 중이거나 정지된 회원", AuthErrorCode.WITHDRAWAL_PENDING, null));
 
 		Content unauthorized = components.getResponses().get(UNAUTHORIZED).getContent();
 		addExample(unauthorized, CommonErrorCode.TOKEN_EXPIRED, null);
 		addExample(unauthorized, CommonErrorCode.INVALID_TOKEN, null);
+		addExample(components.getResponses().get(MEMBER_BLOCKED).getContent(), AuthErrorCode.USER_SUSPENDED, null);
 	}
 
 	/** 요청 본문이 있으면 400, 토큰이 필요하면 401·403을 붙인다. */
@@ -56,7 +57,7 @@ final class CommonErrorResponses {
 		}
 		if (tokenRequired) {
 			add(operation, "401", UNAUTHORIZED, components);
-			add(operation, "403", SUSPENDED, components);
+			add(operation, "403", MEMBER_BLOCKED, components);
 		}
 	}
 

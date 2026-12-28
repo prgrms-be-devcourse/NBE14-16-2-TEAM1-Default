@@ -14,10 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.linkproject.auth.entity.RefreshToken;
 import com.linkproject.auth.exception.AuthErrorCode;
+import com.linkproject.auth.policy.MemberStatusPolicy;
 import com.linkproject.auth.repository.RefreshTokenRepository;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.member.entity.Member;
-import com.linkproject.member.entity.MemberStatus;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -67,10 +67,7 @@ public class RefreshTokenService {
 		if (current.getRevokedAt() != null) {
 			throw rejectReused(member);
 		}
-		if (!member.isActive()) {
-			throw new BusinessException(member.getStatus() == MemberStatus.SUSPENDED
-				? AuthErrorCode.USER_SUSPENDED : AuthErrorCode.INVALID_REFRESH_TOKEN);
-		}
+		MemberStatusPolicy.checkUsable(member);
 		if (refreshTokenRepository.revokeIfUnused(current.getId(), now) == 0) {
 			// 조회한 뒤에 행이 지워졌으면(로그아웃·비밀번호 변경) 재사용이 아니다
 			if (!refreshTokenRepository.existsById(current.getId())) {

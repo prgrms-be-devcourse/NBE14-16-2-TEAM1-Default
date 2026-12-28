@@ -152,7 +152,8 @@ Authorization: Bearer eyJ...
 |---|---|---|
 | 토큰 없음 | 401 | 40100 `UNAUTHORIZED` |
 | 만료된 토큰 | 401 | 40101 `TOKEN_EXPIRED` |
-| 위조·형식 오류, 탈퇴한 회원 | 401 | 40102 `INVALID_TOKEN` |
+| 위조·형식 오류, 없는 회원 | 401 | 40102 `INVALID_TOKEN` |
+| 탈퇴 유예 중인 회원 | 403 | 40316 `WITHDRAWAL_PENDING` |
 | 정지된 회원 | 403 | 40315 `USER_SUSPENDED` |
 | 권한 없음 | 403 | 40300 `FORBIDDEN` |
 
@@ -163,6 +164,7 @@ Authorization: Bearer eyJ...
 | 성공 | 200 | 200 | 새 `accessToken`으로 바꾼다. 쿠키는 자동으로 바뀐다 |
 | 쿠키 없음, 만료·미등록 | 401 | 40116 `INVALID_REFRESH_TOKEN` | 로그인 화면으로 보낸다 |
 | 이미 쓴 토큰 | 401 | 40117 `REFRESH_TOKEN_REUSED` | 모든 기기에서 로그아웃됐다. 로그인 화면으로 보낸다 |
+| 탈퇴 유예 중인 회원 | 403 | 40316 `WITHDRAWAL_PENDING` | 계정을 복구할지 묻는다 |
 | 정지된 회원 | 403 | 40315 `USER_SUSPENDED` | 정지 안내를 보여 준다 |
 
 - Refresh Token은 한 번만 쓸 수 있다. 같은 토큰으로 동시에 두 번 부르면 탈취로 보고 로그아웃시키므로, 프론트는 **재발급 요청을 하나만 보내고** 나머지 요청은 그 결과를 기다리게 한다. 여러 탭을 여는 경우도 같다.
