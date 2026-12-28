@@ -4,9 +4,10 @@ import org.springframework.http.HttpStatus;
 
 import com.linkproject.global.error.ErrorCode;
 
-/** 태그 에러 코드 (80~89번대). API 명세의 에러 코드 기준이며, 나머지 코드는 해당 기능의 이슈에서 추가한다. */
+/** 태그 에러 코드 (80~89번대). API 명세의 에러 코드 기준. */
 public enum TagErrorCode implements ErrorCode {
 
+	TAG_NOT_FOUND(HttpStatus.NOT_FOUND, 40480, "태그를 찾을 수 없습니다."),
 	DUPLICATE_TAG_NAME(HttpStatus.CONFLICT, 40980, "이미 같은 이름의 태그가 있습니다."),
 	TAG_LIMIT_EXCEEDED(HttpStatus.CONFLICT, 40981, "태그는 50개까지 만들 수 있습니다.");
 

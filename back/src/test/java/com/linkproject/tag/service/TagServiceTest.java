@@ -28,6 +28,7 @@ import com.linkproject.link.entity.Link;
 import com.linkproject.member.entity.Member;
 import com.linkproject.tag.dto.TagCreateRequest;
 import com.linkproject.tag.dto.TagResponse;
+import com.linkproject.tag.dto.TagUpdateRequest;
 import com.linkproject.tag.entity.LinkTag;
 import com.linkproject.tag.entity.Tag;
 import com.linkproject.tag.exception.TagErrorCode;
@@ -35,7 +36,7 @@ import com.linkproject.tag.repository.TagRepository;
 
 import jakarta.persistence.EntityManager;
 
-/** 이슈 #106 완료 조건: 대소문자 없이 중복 검사, 이름순 목록, 휴지통을 뺀 링크 수. 테스트마다 롤백한다. */
+/** 이슈 #106·#107 완료 조건: 대소문자 없이 중복 검사, 이름순 목록, 휴지통을 뺀 링크 수, 수정과 삭제. 테스트마다 롤백한다. */
 @SpringBootTest
 @Transactional
 class TagServiceTest {
@@ -81,7 +82,7 @@ class TagServiceTest {
 	@Test
 	void 미리_확인을_지나쳐도_DB_유니크_제약에_걸리면_중복이다() {
 		create(me, "Spring");
-		// 이름 변경과 겹쳐, 미리 하는 중복 확인을 지나친 상황
+		// 미리 하는 중복 확인을 지나친 상황
 		doReturn(false).when(tagRepository).existsByMemberIdAndNameKey(any(), anyString());
 
 		assertDuplicate(() -> create(me, "spring"));
@@ -121,12 +122,7 @@ class TagServiceTest {
 		attach(linkB, spring);
 		attach(trashed, spring);
 		attach(trashed, trashOnly);
-		entityManager.flush();
-		entityManager.createNativeQuery("update link set deleted_at = :now where id = :id")
-			.setParameter("now", LocalDateTime.now())
-			.setParameter("id", trashed.getId())
-			.executeUpdate();
-		entityManager.clear();
+		moveToTrash(trashed);
 
 		assertThat(tagService.getMyTags(me.getId()).items())
 			.extracting(TagResponse::name, TagResponse::color, TagResponse::linkCount)
@@ -147,6 +143,107 @@ class TagServiceTest {
 		assertThat(tag.getCreatedAt()).isNotNull();
 		assertThat(tag.getUpdatedAt()).isNotNull();
 		assertThat(linkTag.getCreatedAt()).isNotNull();
+	}
+
+	@Test
+	void 보낸_값만_바뀐다() {
+		Long tagId = tagService.create(me.getId(), new TagCreateRequest("Spring", Color.GREEN)).tagId();
+
+		assertThat(update(tagId, "Java", null)).isEqualTo(new TagResponse(tagId, "Java", Color.GREEN, 0));
+		assertThat(update(tagId, null, Color.BLUE)).isEqualTo(new TagResponse(tagId, "Java", Color.BLUE, 0));
+		assertThat(update(tagId, null, null)).isEqualTo(new TagResponse(tagId, "Java", Color.BLUE, 0));
+		assertThat(reload(tagId)).extracting(Tag::getName, Tag::getNameKey, Tag::getColor)
+			.containsExactly("Java", "java", Color.BLUE);
+	}
+
+	@Test
+	void 같은_태그의_대소문자만_바꾸거나_지금_이름을_그대로_보낼_수_있다() {
+		Long tagId = create(me, "spring").tagId();
+
+		assertThat(update(tagId, "Spring", null).name()).isEqualTo("Spring");
+		assertThat(update(tagId, "Spring", null).name()).isEqualTo("Spring");
+		assertThat(reload(tagId).getName()).isEqualTo("Spring");
+	}
+
+	@Test
+	void 다른_내_태그와_대소문자만_다른_이름으로는_바꿀_수_없다() {
+		create(me, "Spring");
+		create(other, "Kotlin");
+		Long tagId = create(me, "Java").tagId();
+
+		assertDuplicate(() -> update(tagId, "sPRING", Color.BLUE));
+		assertThat(reload(tagId)).extracting(Tag::getName, Tag::getColor).containsExactly("Java", Color.GRAY);
+		assertThat(update(tagId, "Kotlin", null).name()).isEqualTo("Kotlin");
+	}
+
+	@Test
+	void 남의_태그는_수정하거나_삭제할_수_없다() {
+		Long tagId = create(other, "Spring").tagId();
+
+		assertNotFound(() -> update(tagId, "Java", null));
+		assertNotFound(() -> tagService.delete(me.getId(), tagId));
+		assertThat(reload(tagId).getName()).isEqualTo("Spring");
+	}
+
+	@Test
+	void 수정_응답의_링크_수는_휴지통의_링크를_뺀다() {
+		Tag tag = saveTag("Spring", Color.GREEN);
+		Link trashed = saveLink();
+		attach(saveLink(), tag);
+		attach(trashed, tag);
+		moveToTrash(trashed);
+
+		assertThat(update(tag.getId(), "Java", null).linkCount()).isEqualTo(1);
+	}
+
+	@Test
+	void 태그를_삭제하면_링크와_다른_태그의_연결은_남는다() {
+		Tag deleted = saveTag("Spring", Color.GREEN);
+		Tag kept = saveTag("Java", Color.RED);
+		Link link = saveLink();
+		Link trashed = saveLink();
+		attach(link, deleted);
+		attach(trashed, deleted);
+		attach(link, kept);
+		moveToTrash(trashed);
+
+		tagService.delete(me.getId(), deleted.getId());
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(tagService.getMyTags(me.getId()).items())
+			.containsExactly(new TagResponse(kept.getId(), "Java", Color.RED, 1));
+		assertThat(entityManager.find(Link.class, link.getId())).isNotNull();
+		assertThat(entityManager.find(Link.class, trashed.getId())).isNotNull();
+		assertThat(entityManager.createQuery("select lt.tag.id from LinkTag lt", Long.class).getResultList())
+			.containsExactly(kept.getId());
+	}
+
+	@Test
+	void 삭제한_태그의_이름을_다시_쓸_수_있다() {
+		tagService.delete(me.getId(), create(me, "Spring").tagId());
+
+		assertThat(create(me, "spring").name()).isEqualTo("spring");
+	}
+
+	private TagResponse update(Long tagId, String name, Color color) {
+		return tagService.update(me.getId(), tagId, new TagUpdateRequest(name, color));
+	}
+
+	/** DB에 반영한 뒤 다시 읽는다. */
+	private Tag reload(Long tagId) {
+		entityManager.flush();
+		entityManager.clear();
+		return tagRepository.findById(tagId).orElseThrow();
+	}
+
+	private void moveToTrash(Link link) {
+		entityManager.flush();
+		entityManager.createNativeQuery("update link set deleted_at = :now where id = :id")
+			.setParameter("now", LocalDateTime.now())
+			.setParameter("id", link.getId())
+			.executeUpdate();
+		entityManager.clear();
 	}
 
 	private TagResponse create(Member member, String name) {
@@ -170,8 +267,16 @@ class TagServiceTest {
 	}
 
 	private static void assertDuplicate(Runnable action) {
+		assertErrorCode(action, TagErrorCode.DUPLICATE_TAG_NAME);
+	}
+
+	private static void assertNotFound(Runnable action) {
+		assertErrorCode(action, TagErrorCode.TAG_NOT_FOUND);
+	}
+
+	private static void assertErrorCode(Runnable action, TagErrorCode expected) {
 		assertThatThrownBy(action::run)
 			.isInstanceOfSatisfying(BusinessException.class, exception ->
-				assertThat(exception.getErrorCode()).isEqualTo(TagErrorCode.DUPLICATE_TAG_NAME));
+				assertThat(exception.getErrorCode()).isEqualTo(expected));
 	}
 }

@@ -29,7 +29,7 @@ public record TagCreateRequest(
 	 * 한글("ㅋㅋ" 같은 자음·모음도 포함)·영문·숫자·키보드 특수기호 32종·공백.
 	 * " -~"는 공백부터 ~까지로, 영문·숫자·특수기호·공백이 모두 들어 있다. Swagger에도 나오므로 프론트에서도 통하는 표현만 쓴다.
 	 */
-	private static final String NAME_PATTERN = "[ㄱ-ㅎㅏ-ㅣ가-힣 -~]*";
+	static final String NAME_PATTERN = "[ㄱ-ㅎㅏ-ㅣ가-힣 -~]*";
 
 	public TagCreateRequest {
 		name = name == null ? null : name.strip();

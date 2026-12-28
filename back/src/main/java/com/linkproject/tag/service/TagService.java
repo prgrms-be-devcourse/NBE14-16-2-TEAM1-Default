@@ -12,6 +12,7 @@ import com.linkproject.member.entity.Member;
 import com.linkproject.tag.dto.TagCreateRequest;
 import com.linkproject.tag.dto.TagListResponse;
 import com.linkproject.tag.dto.TagResponse;
+import com.linkproject.tag.dto.TagUpdateRequest;
 import com.linkproject.tag.entity.Tag;
 import com.linkproject.tag.exception.TagErrorCode;
 import com.linkproject.tag.repository.TagRepository;
@@ -31,12 +32,11 @@ public class TagService {
 	 * 이미 50개면 409 TAG_LIMIT_EXCEEDED.
 	 *
 	 * <p>동시에 만들어도 50개를 넘지 않게, 회원 행을 먼저 잠그고 개수를 센다.
-	 * 이름 변경과 겹쳐 미리 확인을 지나쳐도, DB 유니크 제약(회원·이름)에 걸리면 같은 409로 바꾼다.
+	 * 미리 확인을 지나쳐도, DB 유니크 제약(회원·이름)에 걸리면 같은 409로 바꾼다.
 	 */
 	@Transactional
 	public TagResponse create(Long memberId, TagCreateRequest request) {
-		Member member = tagRepository.findMemberForUpdate(memberId)
-			.orElseThrow(() -> new IllegalStateException("없는 회원입니다. memberId=" + memberId));
+		Member member = lockMember(memberId);
 		if (tagRepository.existsByMemberIdAndNameKey(memberId, Tag.toNameKey(request.name()))) {
 			throw new BusinessException(TagErrorCode.DUPLICATE_TAG_NAME);
 		}
@@ -57,6 +57,48 @@ public class TagService {
 	/** 내 태그 목록 (TAG-04). 이름순이고 링크가 없는 태그도 나온다. */
 	public TagListResponse getMyTags(Long memberId) {
 		return new TagListResponse(tagRepository.findAllWithLinkCount(memberId));
+	}
+
+	/**
+	 * 태그 수정 (TAG-03). 보낸 값만 바꾸고, 없거나 남의 태그면 404 TAG_NOT_FOUND,
+	 * 다른 내 태그와 이름이 같으면 409 DUPLICATE_TAG_NAME. 같은 태그의 대소문자만 바꾸는 것은 된다.
+	 *
+	 * <p>생성·수정·삭제가 겹치지 않게, 회원 행을 먼저 잠그고 확인한다.
+	 */
+	@Transactional
+	public TagResponse update(Long memberId, Long tagId, TagUpdateRequest request) {
+		lockMember(memberId);
+		Tag tag = findMyTag(memberId, tagId);
+		if (request.name() != null) {
+			String nameKey = Tag.toNameKey(request.name());
+			if (!nameKey.equals(tag.getNameKey()) && tagRepository.existsByMemberIdAndNameKey(memberId, nameKey)) {
+				throw new BusinessException(TagErrorCode.DUPLICATE_TAG_NAME);
+			}
+			tag.rename(request.name());
+		}
+		if (request.color() != null) {
+			tag.changeColor(request.color());
+		}
+		return TagResponse.from(tag, tagRepository.countLinks(tagId));
+	}
+
+	/** 태그 삭제 (TAG-03). 링크는 남기고 연결만 지운다. 복구할 수 없다. 없거나 남의 태그면 404 TAG_NOT_FOUND. */
+	@Transactional
+	public void delete(Long memberId, Long tagId) {
+		lockMember(memberId);
+		Tag tag = findMyTag(memberId, tagId);
+		tagRepository.detachFromLinks(tagId);
+		tagRepository.delete(tag);
+	}
+
+	private Member lockMember(Long memberId) {
+		return tagRepository.findMemberForUpdate(memberId)
+			.orElseThrow(() -> new IllegalStateException("없는 회원입니다. memberId=" + memberId));
+	}
+
+	private Tag findMyTag(Long memberId, Long tagId) {
+		return tagRepository.findByIdAndMemberId(tagId, memberId)
+			.orElseThrow(() -> new BusinessException(TagErrorCode.TAG_NOT_FOUND));
 	}
 
 	/**
