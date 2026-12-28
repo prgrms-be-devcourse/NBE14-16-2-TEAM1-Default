@@ -8,6 +8,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.linkproject.auth.service.RefreshTokenService;
 import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.global.error.CommonErrorCode;
@@ -31,6 +32,7 @@ public class MemberService {
 	private final MemberRepository memberRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final CollectionService collectionService;
+	private final RefreshTokenService refreshTokenService;
 
 	/**
 	 * 회원가입 (AUTH-01). 회원을 저장하고 같은 트랜잭션에서 기본 서랍 "미분류"를 만든 뒤 회원 ID를 돌려준다.
@@ -98,6 +100,27 @@ public class MemberService {
 			member.changeNickname(request.nickname());
 		}
 		return MemberResponse.from(member);
+	}
+
+	/**
+	 * 비밀번호 변경 (USER-03). 바꾸면 그 회원의 Refresh Token을 모두 지워 모든 기기에서 다시 로그인하게 한다.
+	 * 이미 발급한 Access Token은 만료될 때까지(최대 30분) 쓸 수 있다.
+	 */
+	@Transactional
+	public void changePassword(Long memberId, String currentPassword, String newPassword) {
+		Member member = memberRepository.findByIdForUpdate(memberId)
+			.orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_TOKEN));
+		if (member.isSocial()) {
+			throw new BusinessException(MemberErrorCode.SOCIAL_MEMBER_NOT_ALLOWED);
+		}
+		if (!passwordEncoder.matches(currentPassword, member.getPassword())) {
+			throw new BusinessException(MemberErrorCode.WRONG_PASSWORD);
+		}
+		if (currentPassword.equals(newPassword)) {
+			throw new BusinessException(MemberErrorCode.SAME_PASSWORD);
+		}
+		member.changePassword(passwordEncoder.encode(newPassword));
+		refreshTokenService.deleteAll(memberId);
 	}
 
 	/** 인증을 통과한 직후 회원이 삭제됐으면 필터와 같은 INVALID_TOKEN으로 응답한다. */

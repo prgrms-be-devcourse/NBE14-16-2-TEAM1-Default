@@ -1,7 +1,11 @@
 package com.linkproject.member.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -9,18 +13,25 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.linkproject.auth.exception.AuthErrorCode;
+import com.linkproject.auth.service.AuthService;
+import com.linkproject.auth.service.RefreshTokenService;
 import com.linkproject.global.support.TestMembers;
 import com.linkproject.member.entity.Member;
+import com.linkproject.member.service.MemberService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -28,12 +39,24 @@ import com.linkproject.member.entity.Member;
 class MemberControllerTest {
 
 	private static final String ME = "/api/members/me";
+	private static final String EMAIL = "user@example.com";
+	private static final String PASSWORD = "Passw0rd!";
+	private static final String NEW_PASSWORD = "NewPassw0rd!";
 
 	@Autowired
 	private MockMvc mockMvc;
 
 	@Autowired
 	private TestMembers testMembers;
+
+	@Autowired
+	private MemberService memberService;
+
+	@Autowired
+	private AuthService authService;
+
+	@Autowired
+	private RefreshTokenService refreshTokenService;
 
 	private Member member;
 
@@ -106,11 +129,89 @@ class MemberControllerTest {
 			.andExpect(jsonPath("$.content.nickname").value("토마토"));
 	}
 
+	private ResultActions changePassword(Member target, String currentPassword, String newPassword) throws Exception {
+		return mockMvc.perform(put(ME + "/password").with(testMembers.loginAs(target))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}".formatted(currentPassword, newPassword)));
+	}
+
+	private Member signup() {
+		return memberService.findById(memberService.signup(EMAIL, PASSWORD, "링크왕")).orElseThrow();
+	}
+
+	@Test
+	void 비밀번호를_바꾸면_모든_기기의_토큰을_지우고_쿠키를_만료시킨다() throws Exception {
+		Member target = signup();
+		String phone = authService.login(EMAIL, PASSWORD).refreshToken();
+		String laptop = authService.login(EMAIL, PASSWORD).refreshToken();
+		String other = refreshTokenService.issue(member);
+
+		changePassword(target, PASSWORD, NEW_PASSWORD)
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content").value(Matchers.nullValue()))
+			.andExpect(header().string(HttpHeaders.SET_COOKIE, Matchers.allOf(Matchers.startsWith("refreshToken=;"),
+				Matchers.containsString("Path=/api/auth;"), Matchers.containsString("Max-Age=0;"),
+				Matchers.containsString("HttpOnly"), Matchers.containsString("Secure"))));
+
+		for (String token : new String[] {phone, laptop}) {
+			assertThatThrownBy(() -> authService.refresh(token))
+				.extracting("errorCode").isEqualTo(AuthErrorCode.INVALID_REFRESH_TOKEN);
+		}
+		assertThatThrownBy(() -> authService.login(EMAIL, PASSWORD))
+			.extracting("errorCode").isEqualTo(AuthErrorCode.INVALID_CREDENTIALS);
+		assertThat(authService.login(EMAIL, NEW_PASSWORD).accessToken()).isNotBlank();
+		// 다른 회원의 토큰은 그대로다
+		assertThat(authService.refresh(other).refreshToken()).isNotBlank();
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"WrongPass1!, NewPassw0rd!, 40010",
+		"wrong, Passw0rd!, 40010",
+		"Passw0rd!, Passw0rd!, 40011",
+		"Passw0rd!, short, 40000",
+		"'', NewPassw0rd!, 40000"
+	})
+	void 비밀번호를_바꿀_수_없으면_400이고_로그인도_유지된다(String current, String next, int code) throws Exception {
+		Member target = signup();
+		String token = authService.login(EMAIL, PASSWORD).refreshToken();
+
+		changePassword(target, current, next)
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(code))
+			.andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+
+		assertThat(authService.refresh(token).refreshToken()).isNotBlank();
+		assertThat(authService.login(EMAIL, PASSWORD).accessToken()).isNotBlank();
+	}
+
+	@Test
+	void 소셜_회원은_비밀번호를_바꿀_수_없다() throws Exception {
+		ReflectionTestUtils.setField(member, "password", null);
+
+		changePassword(member, PASSWORD, NEW_PASSWORD)
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.code").value(40310));
+	}
+
+	@Test
+	void Swagger의_비밀번호_변경에는_직접_적은_예시와_공통_예시가_함께_나온다() throws Exception {
+		String responses = "$.paths['/api/members/me/password'].put.responses";
+		String codes = ".content['application/json'].examples[*].value.code";
+
+		mockMvc.perform(get("/v3/api-docs"))
+			.andExpect(jsonPath(responses + "['400']" + codes).value(Matchers.containsInAnyOrder(40010, 40011, 40000)))
+			.andExpect(jsonPath(responses + "['403']" + codes).value(Matchers.containsInAnyOrder(40310, 40316, 40315)));
+	}
+
 	@Test
 	void 토큰이_없으면_401이다() throws Exception {
-		mockMvc.perform(get(ME))
-			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.code").value(40100));
+		for (RequestBuilder request : new RequestBuilder[] {get(ME), patch(ME), put(ME + "/password")}) {
+			mockMvc.perform(request)
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value(40100));
+		}
 	}
 
 	@Test

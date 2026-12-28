@@ -108,6 +108,11 @@ public class Member extends BaseTimeEntity {
 		this.nickname = nickname;
 	}
 
+	/** 비밀번호는 {@link #create}와 같이 해시한 값을 넘긴다. */
+	public void changePassword(String encodedPassword) {
+		this.password = encodedPassword;
+	}
+
 	/** 로그인하면 호출한다. 로그인도 접속이므로 마지막 접속 시각도 함께 바꾼다. */
 	public void recordLogin(LocalDateTime now) {
 		this.lastLoginAt = now;
