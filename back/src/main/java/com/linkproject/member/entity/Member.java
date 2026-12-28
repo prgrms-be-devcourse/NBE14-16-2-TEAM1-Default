@@ -104,6 +104,10 @@ public class Member extends BaseTimeEntity {
 		return new Member(email, encodedPassword, nickname, Role.ADMIN);
 	}
 
+	public void changeNickname(String nickname) {
+		this.nickname = nickname;
+	}
+
 	/** 로그인하면 호출한다. 로그인도 접속이므로 마지막 접속 시각도 함께 바꾼다. */
 	public void recordLogin(LocalDateTime now) {
 		this.lastLoginAt = now;

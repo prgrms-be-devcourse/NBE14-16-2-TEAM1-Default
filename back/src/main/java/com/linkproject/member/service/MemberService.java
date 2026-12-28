@@ -12,6 +12,7 @@ import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.global.error.CommonErrorCode;
 import com.linkproject.member.dto.MemberResponse;
+import com.linkproject.member.dto.MemberUpdateRequest;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.Role;
 import com.linkproject.member.exception.MemberErrorCode;
@@ -87,6 +88,16 @@ public class MemberService {
 	/** 내 정보 조회 (USER-01). */
 	public MemberResponse getMe(Long memberId) {
 		return MemberResponse.from(getMember(memberId));
+	}
+
+	/** 내 정보 수정 (USER-02). 보낸 값만 바꾼다. 닉네임은 중복을 허용하고 비밀번호를 묻지 않는다. */
+	@Transactional
+	public MemberResponse updateMe(Long memberId, MemberUpdateRequest request) {
+		Member member = getMember(memberId);
+		if (request.nickname() != null) {
+			member.changeNickname(request.nickname());
+		}
+		return MemberResponse.from(member);
 	}
 
 	/** 인증을 통과한 직후 회원이 삭제됐으면 필터와 같은 INVALID_TOKEN으로 응답한다. */
