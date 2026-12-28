@@ -13,7 +13,8 @@ class TokenConfigTest {
 	@Test
 	void local에서는_비밀키가_없어도_서버가_뜬다() {
 		contextRunner.withPropertyValues("spring.profiles.active=local")
-			.run(context -> assertThat(context).hasSingleBean(TokenHasher.class));
+			.run(context -> assertThat(context).hasSingleBean(TokenHasher.class)
+				.hasSingleBean(SignedTokenProvider.class));
 	}
 
 	@Test
