@@ -19,7 +19,7 @@ public final class MemberStatusPolicy {
 		if (member.isWithdrawn()) {
 			throw new BusinessException(AuthErrorCode.WITHDRAWAL_PENDING);
 		}
-		if (!member.isActive()) {
+		if (member.isSuspended()) {
 			throw new BusinessException(AuthErrorCode.USER_SUSPENDED);
 		}
 	}

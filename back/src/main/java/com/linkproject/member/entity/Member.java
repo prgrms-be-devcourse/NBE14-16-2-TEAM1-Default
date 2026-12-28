@@ -110,9 +110,9 @@ public class Member extends BaseTimeEntity {
 		this.lastAccessAt = now;
 	}
 
-	/** 정지되지 않았는지. 탈퇴 여부는 {@link #isWithdrawn()}으로 따로 확인한다. */
-	public boolean isActive() {
-		return status == MemberStatus.ACTIVE;
+	/** 정지됐는지. 탈퇴 여부는 {@link #isWithdrawn()}으로 따로 확인한다. */
+	public boolean isSuspended() {
+		return status == MemberStatus.SUSPENDED;
 	}
 
 	/** 탈퇴를 요청했는지. 유예 기간이 지났지만 아직 삭제되지 않은 회원도 포함한다. */
