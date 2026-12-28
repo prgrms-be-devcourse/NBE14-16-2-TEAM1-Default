@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 
+import java.time.LocalDateTime;
+
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.repository.CollectionRepository;
@@ -91,6 +94,16 @@ class MemberServiceTest {
 
 		assertDuplicateEmail(() -> memberService.signup("user@example.com", PASSWORD, "다른이"));
 		assertThat(memberRepository.count()).isEqualTo(1);
+	}
+
+	@Test
+	void 탈퇴_유예_중인_회원의_이메일로는_가입할_수_없다() {
+		Long memberId = memberService.signup("user@example.com", PASSWORD, "링크왕");
+		Member member = memberRepository.findById(memberId).orElseThrow();
+		ReflectionTestUtils.setField(member, "withdrawnAt", LocalDateTime.now());
+		memberRepository.save(member);
+
+		assertDuplicateEmail(() -> memberService.signup("user@example.com", PASSWORD, "다른이"));
 	}
 
 	@Test

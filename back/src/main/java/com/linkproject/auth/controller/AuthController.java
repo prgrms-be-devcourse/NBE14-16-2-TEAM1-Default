@@ -45,9 +45,9 @@ public class AuthController {
 		content = @Content(examples = @ExampleObject(value = "{\"code\":40000,\"message\":\"입력값이 올바르지 않습니다.\","
 			+ "\"content\":{\"fieldErrors\":[{\"field\":\"password\","
 			+ "\"reason\":\"비밀번호는 8~20자이며 영문·숫자·특수문자를 각각 1개 이상 포함해야 합니다.\"}]}}")))
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "이미 가입된 이메일",
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "이미 사용 중인 이메일",
 		content = @Content(examples = @ExampleObject(
-			value = "{\"code\":40910,\"message\":\"이미 가입된 이메일입니다.\",\"content\":null}")))
+			value = "{\"code\":40910,\"message\":\"이미 사용 중인 이메일입니다.\",\"content\":null}")))
 	@PostMapping("/signup")
 	public ResponseEntity<ApiResponse<SignupResponse>> signup(@Valid @RequestBody SignupRequest request) {
 		Long memberId = memberService.signup(request.email(), request.password(), request.nickname());

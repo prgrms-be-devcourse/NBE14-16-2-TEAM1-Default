@@ -5,11 +5,11 @@ import org.springframework.http.HttpStatus;
 import com.linkproject.global.error.ErrorCode;
 
 /**
- * 회원 에러 코드 (10~14번대). 기능 명세 6-5 기준이며, 나머지 코드는 해당 기능의 이슈에서 추가한다.
+ * 회원 에러 코드 (10~14번대). API 명세의 에러 코드 기준이며, 나머지 코드는 해당 기능의 이슈에서 추가한다.
  */
 public enum MemberErrorCode implements ErrorCode {
 
-	DUPLICATE_EMAIL(HttpStatus.CONFLICT, 40910, "이미 가입된 이메일입니다.");
+	DUPLICATE_EMAIL(HttpStatus.CONFLICT, 40910, "이미 사용 중인 이메일입니다.");
 
 	private final HttpStatus httpStatus;
 	private final int code;

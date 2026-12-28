@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 import com.linkproject.global.error.ErrorCode;
 
 /**
- * 인증 에러 코드 (15~19번대). 기능 명세 6-5 기준.
+ * 인증 에러 코드 (15~19번대). API 명세의 에러 코드 기준.
  */
 public enum AuthErrorCode implements ErrorCode {
 
