@@ -79,17 +79,13 @@ class LinkUpdateServiceTest {
 
 	@Test
 	void URL이_바뀌면_보강을_처음부터_다시_한다() {
-		execute("update link set enrich_status = 'FAILED', summary = '요약', enrich_error = '실패',"
-			+ " suggested_collection_name = '백엔드' where id = :id");
+		execute("update link set enrich_status = 'FAILED' where id = :id");
 
 		LinkDetailResponse response = update("https://kotlinlang.org", null, null);
 
 		assertThat(response.url()).isEqualTo("https://kotlinlang.org");
 		assertThat(response.title()).isEqualTo("Spring Blog");
 		assertThat(response.enrichStatus()).isEqualTo(EnrichStatus.PENDING);
-		assertThat(response.summary()).isNull();
-		assertThat(response.enrichError()).isNull();
-		assertThat(response.suggestedCollectionName()).isNull();
 	}
 
 	@Test
@@ -147,7 +143,7 @@ class LinkUpdateServiceTest {
 		return response;
 	}
 
-	/** 아직 기능이 없는 보강 결과를 SQL로 넣고, 다음 조회가 DB에서 다시 읽도록 비운다. */
+	/** 아직 기능이 없는 보강 상태를 SQL로 넣고, 다음 조회가 DB에서 다시 읽도록 비운다. */
 	private void execute(String sql) {
 		entityManager.flush();
 		entityManager.createNativeQuery(sql).setParameter("id", linkId).executeUpdate();

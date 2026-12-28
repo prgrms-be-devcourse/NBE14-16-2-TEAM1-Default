@@ -21,10 +21,7 @@ public record LinkDetailResponse(
 	LocalDateTime readAt,
 	LocalDate dueDate,
 	boolean overdue,
-	String summary,
 	EnrichStatus enrichStatus,
-	String enrichError,
-	String suggestedCollectionName,
 	LocalDateTime createdAt,
 	LocalDateTime updatedAt
 ) {
@@ -43,10 +40,7 @@ public record LinkDetailResponse(
 			link.getReadAt(),
 			dueDate,
 			dueDate != null && dueDate.isBefore(today),
-			link.getSummary(),
 			link.getEnrichStatus(),
-			link.getEnrichError(),
-			link.getSuggestedCollectionName(),
 			link.getCreatedAt(),
 			link.getUpdatedAt()
 		);

@@ -20,7 +20,7 @@ import java.util.function.Predicate;
 import org.springframework.stereotype.Component;
 
 /**
- * 서버가 대신 요청할 주소가 안전한지 검사한다 (SSRF 방지, 기능 명세 F-AI-01·D-25).
+ * 서버가 대신 요청할 주소가 안전한지 검사한다 (SSRF 방지, LINK-14).
  *
  * <ul>
  *   <li>http, https만 허용</li>

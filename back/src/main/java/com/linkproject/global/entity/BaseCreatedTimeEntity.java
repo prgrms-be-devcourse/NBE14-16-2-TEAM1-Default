@@ -11,7 +11,7 @@ import jakarta.persistence.MappedSuperclass;
 
 /**
  * created_at만 있는 엔티티가 상속한다.
- * 예: refresh_token, notification, ai_usage_log, agent_message, agent_action, briefing
+ * 예: refresh_token, notification, briefing
  */
 @MappedSuperclass
 @EntityListeners(AuditingEntityListener.class)

@@ -72,7 +72,7 @@ public class LinkService {
 		} catch (DataIntegrityViolationException exception) {
 			throw translateDuplicateUrl(exception);
 		}
-		eventPublisher.publishEvent(new LinkEnrichRequestedEvent(saved.getId(), memberId));
+		eventPublisher.publishEvent(new LinkEnrichRequestedEvent(saved.getId()));
 		return LinkDetailResponse.from(saved, LocalDate.now());
 	}
 
@@ -101,7 +101,7 @@ public class LinkService {
 	public LinkDetailResponse update(Long memberId, Long linkId, LinkUpdateRequest request) {
 		Link link = findMyLink(memberId, linkId);
 		if (request.url() != null && changeUrl(link, request.url())) {
-			eventPublisher.publishEvent(new LinkEnrichRequestedEvent(link.getId(), memberId));
+			eventPublisher.publishEvent(new LinkEnrichRequestedEvent(link.getId()));
 		}
 		if (request.title() != null) {
 			link.changeTitle(request.title());
@@ -118,28 +118,26 @@ public class LinkService {
 		return LinkDetailResponse.from(link, LocalDate.now());
 	}
 
-	/** 자동 보강(#38)이 읽을 링크 URL. 그사이 링크가 삭제되었으면 비어 있다. */
+	/** 자동 보강이 읽을 링크 URL. 그사이 링크가 삭제되었으면 비어 있다. */
 	public Optional<String> findUrlForEnrichment(Long linkId) {
 		return linkRepository.findById(linkId).map(Link::getUrl);
 	}
 
 	/**
-	 * 자동 보강 성공 결과를 저장한다 (#38). 제목을 바꿀지, 추천 서랍을 남길지는 {@link Link}가 정한다.
+	 * 자동 보강 성공 결과를 저장한다. 제목을 바꿀지는 {@link Link}가 정한다.
 	 * 보강하는 사이 링크가 삭제되었거나 URL이 바뀌었으면 옛 URL의 결과이므로 저장하지 않는다.
 	 *
 	 * @param enrichedUrl 보강에 쓴 URL ({@link #findUrlForEnrichment}로 읽은 값)
 	 */
 	@Transactional
-	public void completeEnrichment(Long linkId, String enrichedUrl, String title, String summary,
-		String suggestedName) {
-		findEnrichTarget(linkId, enrichedUrl)
-			.ifPresent(link -> link.completeEnrichment(title, summary, suggestedName));
+	public void completeEnrichment(Long linkId, String enrichedUrl, String title) {
+		findEnrichTarget(linkId, enrichedUrl).ifPresent(link -> link.completeEnrichment(title));
 	}
 
-	/** 자동 보강 실패를 남긴다 (#38). 링크가 삭제되었거나 URL이 바뀌었으면 남기지 않는다. */
+	/** 자동 보강 실패를 남긴다. 링크가 삭제되었거나 URL이 바뀌었으면 남기지 않는다. */
 	@Transactional
-	public void failEnrichment(Long linkId, String enrichedUrl, String reason) {
-		findEnrichTarget(linkId, enrichedUrl).ifPresent(link -> link.failEnrichment(reason));
+	public void failEnrichment(Long linkId, String enrichedUrl) {
+		findEnrichTarget(linkId, enrichedUrl).ifPresent(Link::failEnrichment);
 	}
 
 	private Optional<Link> findEnrichTarget(Long linkId, String enrichedUrl) {
