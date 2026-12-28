@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.error.BusinessException;
+import com.linkproject.global.error.CommonErrorCode;
+import com.linkproject.member.dto.MemberResponse;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.Role;
 import com.linkproject.member.exception.MemberErrorCode;
@@ -80,6 +82,17 @@ public class MemberService {
 		} catch (DataIntegrityViolationException exception) {
 			throw new BusinessException(MemberErrorCode.DUPLICATE_EMAIL);
 		}
+	}
+
+	/** 내 정보 조회 (USER-01). */
+	public MemberResponse getMe(Long memberId) {
+		return MemberResponse.from(getMember(memberId));
+	}
+
+	/** 인증을 통과한 직후 회원이 삭제됐으면 필터와 같은 INVALID_TOKEN으로 응답한다. */
+	private Member getMember(Long memberId) {
+		return memberRepository.findById(memberId)
+			.orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_TOKEN));
 	}
 
 	/** 토큰의 회원 ID로 회원을 찾는다. JWT 필터가 요청마다 상태를 확인할 때 쓴다. */
