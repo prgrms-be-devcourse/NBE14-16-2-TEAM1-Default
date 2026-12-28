@@ -105,6 +105,15 @@ class LinkUpdateServiceTest {
 	}
 
 	@Test
+	void 지금_제목과_새_URL을_함께_보내도_자동_제목이_유지된다() {
+		linkId = save("https://spring.io/guides", null, null);
+		entityManager.find(Link.class, linkId).completeEnrichment("Spring Guides");
+
+		assertThat(update("https://kotlinlang.org", "Spring Guides", null).title()).isEqualTo("https://kotlinlang.org");
+		assertThat(update("https://docs.oracle.com", null, null).title()).isEqualTo("https://docs.oracle.com");
+	}
+
+	@Test
 	void 페이지_제목을_가져와도_수정_시각은_그대로다() {
 		linkId = save("https://spring.io/guides", null, null);
 		LocalDateTime before = linkService.getLink(me.getId(), linkId).updatedAt();

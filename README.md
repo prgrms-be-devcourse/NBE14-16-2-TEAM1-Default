@@ -125,7 +125,7 @@ throw BusinessException.withMessage(AuthErrorCode.RESEND_LIMIT_EXCEEDED, "10시 
 throw new BusinessException(CommonErrorCode.INVALID_INPUT, new FieldErrorsContent(fieldErrors)); // 입력값 검증 실패를 직접 던지는 경우
 ```
 
-**엔티티** — created_at·updated_at이 있으면 `BaseTimeEntity`, created_at만 있으면 `BaseCreatedTimeEntity`를 상속한다.
+**엔티티** — created_at·updated_at이 있으면 `BaseTimeEntity`, created_at만 있으면 `BaseCreatedTimeEntity`를 상속한다. 수정일을 직접 기록하는 `Link`는 상속하지 않는다.
 
 **로그인 회원** — Controller 파라미터에 `@LoginMember AuthMember`를 붙이면 로그인 회원의 ID와 역할을 받는다. 권한 확인은 Service에서 memberId로 한다.
 
