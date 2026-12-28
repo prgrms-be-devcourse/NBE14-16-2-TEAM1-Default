@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.member.entity.Member;
+import com.linkproject.member.entity.Role;
 import com.linkproject.member.exception.MemberErrorCode;
 import com.linkproject.member.repository.MemberRepository;
 
@@ -40,14 +41,33 @@ public class MemberService {
 	 */
 	@Transactional
 	public Long signup(String email, String rawPassword, String nickname) {
+		String normalizedEmail = getAvailableEmail(email);
+		return register(Member.create(normalizedEmail, passwordEncoder.encode(rawPassword), nickname));
+	}
+
+	/** 관리자 계정을 만든다 (ADM-01). 이메일 정리, 비밀번호 해시, 기본 서랍은 회원가입과 같다. */
+	@Transactional
+	public Long createAdmin(String email, String rawPassword, String nickname) {
+		String normalizedEmail = getAvailableEmail(email);
+		return register(Member.createAdmin(normalizedEmail, passwordEncoder.encode(rawPassword), nickname));
+	}
+
+	public boolean existsAdmin() {
+		return memberRepository.existsByRole(Role.ADMIN);
+	}
+
+	private String getAvailableEmail(String email) {
 		String normalizedEmail = normalizeEmail(email);
 		if (memberRepository.existsByEmail(normalizedEmail)) {
 			throw new BusinessException(MemberErrorCode.DUPLICATE_EMAIL);
 		}
+		return normalizedEmail;
+	}
 
-		Member member = saveMember(Member.create(normalizedEmail, passwordEncoder.encode(rawPassword), nickname));
-		collectionService.createDefaultCollection(member);
-		return member.getId();
+	private Long register(Member member) {
+		Member saved = saveMember(member);
+		collectionService.createDefaultCollection(saved);
+		return saved.getId();
 	}
 
 	/**
