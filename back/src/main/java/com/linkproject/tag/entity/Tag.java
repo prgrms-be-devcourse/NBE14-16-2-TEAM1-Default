@@ -77,6 +77,17 @@ public class Tag extends BaseTimeEntity {
 		return new Tag(member, name, color);
 	}
 
+	/** 이름을 바꾼다. 앞뒤 공백을 지우고, 비교용 이름도 함께 바꾼다 (TAG-03). */
+	public void rename(String newName) {
+		this.name = newName.strip();
+		this.nameKey = toNameKey(newName);
+	}
+
+	/** 색상을 바꾼다 (TAG-03). */
+	public void changeColor(Color newColor) {
+		this.color = newColor;
+	}
+
 	/** 이름을 비교할 때 쓰는 값. "Spring"과 "spring"은 같은 값이 된다. */
 	public static String toNameKey(String name) {
 		return name.strip().toLowerCase(Locale.ROOT);

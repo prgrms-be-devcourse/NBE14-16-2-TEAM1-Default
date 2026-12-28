@@ -9,6 +9,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 
@@ -24,12 +25,13 @@ import com.linkproject.global.error.ErrorCode;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.repository.MemberRepository;
 import com.linkproject.tag.dto.TagCreateRequest;
+import com.linkproject.tag.dto.TagUpdateRequest;
 import com.linkproject.tag.entity.Tag;
 import com.linkproject.tag.exception.TagErrorCode;
 import com.linkproject.tag.repository.TagRepository;
 
 /**
- * 이슈 #106: 회원당 50개까지, 51번째는 40981. 동시에 만들어도 개수를 넘거나 같은 이름이 생기지 않는다.
+ * 이슈 #106·#107: 회원당 50개까지, 51번째는 40981. 동시에 만들거나 바꿔도 개수를 넘거나 같은 이름이 생기지 않는다.
  * 여러 스레드가 커밋된 데이터를 봐야 해서 테스트 트랜잭션 없이 돌리고 끝나면 지운다.
  */
 @SpringBootTest
@@ -97,17 +99,41 @@ class TagLimitTest {
 		assertThat(tagRepository.countByMemberId(me.getId())).isEqualTo(1);
 	}
 
-	/** 동시에 만들어 성공한 수를 돌려준다. expected가 아닌 예외가 나면 테스트가 실패한다. */
+	@Test
+	void 여러_태그를_동시에_같은_이름으로_바꾸면_하나만_성공한다() throws Exception {
+		fillUpTo(REQUESTS);
+		List<Long> tagIds = tagRepository.findAll().stream().map(Tag::getId).toList();
+
+		assertThat(runConcurrently(number -> tagService.update(me.getId(), tagIds.get(number),
+			new TagUpdateRequest("Spring", null)), TagErrorCode.DUPLICATE_TAG_NAME)).isEqualTo(1);
+		assertThat(tagRepository.findAll()).extracting(Tag::getNameKey).containsOnlyOnce("spring");
+	}
+
+	@Test
+	void 같은_태그를_동시에_삭제하면_하나만_성공하고_나머지는_40480이다() throws Exception {
+		fillUpTo(1);
+		Long tagId = tagRepository.findAll().getFirst().getId();
+
+		assertThat(runConcurrently(number -> tagService.delete(me.getId(), tagId), TagErrorCode.TAG_NOT_FOUND))
+			.isEqualTo(1);
+		assertThat(tagRepository.count()).isZero();
+	}
+
 	private int createConcurrently(IntFunction<String> name, ErrorCode expected) throws Exception {
+		return runConcurrently(number -> create(me, name.apply(number)), expected);
+	}
+
+	/** 동시에 실행해 성공한 수를 돌려준다. expected가 아닌 예외가 나면 테스트가 실패한다. */
+	private int runConcurrently(IntConsumer action, ErrorCode expected) throws Exception {
 		CountDownLatch start = new CountDownLatch(1);
 		List<Future<Boolean>> results = new ArrayList<>();
 		try (ExecutorService executor = Executors.newFixedThreadPool(REQUESTS)) {
 			for (int i = 0; i < REQUESTS; i++) {
-				String tagName = name.apply(i);
+				int number = i;
 				results.add(executor.submit(() -> {
 					start.await();
 					try {
-						create(me, tagName);
+						action.accept(number);
 						return true;
 					} catch (BusinessException exception) {
 						assertThat(exception.getErrorCode()).isEqualTo(expected);

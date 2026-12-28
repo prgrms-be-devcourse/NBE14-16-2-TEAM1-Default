@@ -2,7 +2,10 @@ package com.linkproject.tag.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,6 +17,7 @@ import com.linkproject.global.security.LoginMember;
 import com.linkproject.tag.dto.TagCreateRequest;
 import com.linkproject.tag.dto.TagListResponse;
 import com.linkproject.tag.dto.TagResponse;
+import com.linkproject.tag.dto.TagUpdateRequest;
 import com.linkproject.tag.service.TagService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -61,5 +65,41 @@ public class TagController {
 	@GetMapping
 	public ResponseEntity<ApiResponse<TagListResponse>> getMyTags(@LoginMember AuthMember member) {
 		return ResponseEntity.ok(ApiResponse.ok(tagService.getMyTags(member.memberId())));
+	}
+
+	@Operation(summary = "태그 수정 (TAG-03)",
+		description = "보낸 값만 바꾼다. 이름 규칙은 태그 만들기와 같고, 같은 태그의 대소문자만 바꾸는 것도 된다. 바꾼 이름은 연결된 모든 링크에 반영된다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "수정 성공",
+		useReturnTypeSchema = true)
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "이름 규칙에 맞지 않음, 없는 색상",
+		content = @Content(mediaType = "application/json", examples = {
+			@ExampleObject(name = "이름 오류", value = """
+				{"code":40000,"message":"입력값이 올바르지 않습니다.",\
+				"content":{"fieldErrors":[{"field":"name","reason":"태그 이름을 입력해 주세요."}]}}"""),
+			@ExampleObject(name = "없는 색상",
+				value = "{\"code\":40001,\"message\":\"요청 값의 타입이 올바르지 않습니다.\",\"content\":null}")}))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없거나 남의 태그",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40480,\"message\":\"태그를 찾을 수 없습니다.\",\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "이름 중복",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40980,\"message\":\"이미 같은 이름의 태그가 있습니다.\",\"content\":null}")))
+	@PatchMapping("/{tagId}")
+	public ResponseEntity<ApiResponse<TagResponse>> update(@LoginMember AuthMember member, @PathVariable Long tagId,
+		@Valid @RequestBody TagUpdateRequest request) {
+		return ResponseEntity.ok(ApiResponse.ok(tagService.update(member.memberId(), tagId, request)));
+	}
+
+	@Operation(summary = "태그 삭제 (TAG-03)", description = "링크는 남고 연결만 해제된다. 복구할 수 없다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "삭제 성공",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":200,\"message\":null,\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없거나 남의 태그",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40480,\"message\":\"태그를 찾을 수 없습니다.\",\"content\":null}")))
+	@DeleteMapping("/{tagId}")
+	public ResponseEntity<ApiResponse<Void>> delete(@LoginMember AuthMember member, @PathVariable Long tagId) {
+		tagService.delete(member.memberId(), tagId);
+		return ResponseEntity.ok(ApiResponse.ok());
 	}
 }

@@ -6,7 +6,7 @@ import com.linkproject.tag.entity.Tag;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 태그 (API 명세 8장). 태그 생성(TAG-01) 응답과 목록(TAG-04) 항목에 쓴다.
+ * 태그 (API 명세 8장). 태그 생성(TAG-01)·수정(TAG-03) 응답과 목록(TAG-04) 항목에 쓴다.
  *
  * @param linkCount 이 태그가 붙은 링크 수. 휴지통에 있는 링크는 뺀다
  */
