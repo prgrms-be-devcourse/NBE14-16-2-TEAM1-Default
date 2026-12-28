@@ -47,16 +47,17 @@ public class LinkService {
 
 	private final LinkRepository linkRepository;
 	private final CollectionService collectionService;
+	private final LinkLimitService linkLimitService;
 	private final ApplicationEventPublisher eventPublisher;
 
-	/** 링크 추가 (LINK-01). 서랍을 고르지 않으면 미분류 서랍에 저장한다. */
+	/** 링크 추가 (LINK-01). 서랍을 고르지 않으면 미분류 서랍에 저장하고, 서랍이 가득 차면 40932. */
 	@Transactional
 	public LinkSummary create(Long memberId, LinkCreateRequest request) {
-		Collection collection = request.collectionId() == null
-			? collectionService.getDefaultCollection(memberId)
-			: collectionService.getMyCollection(memberId, request.collectionId());
-
 		validateUrl(request.url());
+		Long collectionId = request.collectionId() == null
+			? collectionService.getDefaultCollection(memberId).getId()
+			: request.collectionId();
+		Collection collection = linkLimitService.lockAndCheck(memberId, collectionId, 1);
 
 		Link saved = linkRepository.save(
 			Link.create(collection.getMember(), collection, request.url(), request.title(), request.memo()));
@@ -74,7 +75,7 @@ public class LinkService {
 		return PageResponse.from(links, LinkSummary::from);
 	}
 
-	/** 링크 상세 (LINK-03). 없거나 남의 링크면 40430. 상세를 볼 때 읽음 처리(D-18)는 이 메서드에 넣는다. */
+	/** 링크 상세 (LINK-03). 없거나 남의 링크면 40430. */
 	public LinkDetailResponse getLink(Long memberId, Long linkId) {
 		Link link = findMyLink(memberId, linkId);
 		return LinkDetailResponse.from(link);

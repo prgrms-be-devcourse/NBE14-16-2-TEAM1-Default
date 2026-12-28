@@ -38,6 +38,9 @@ public class LinkController {
 	@Operation(summary = "링크 추가 (LINK-01)", description = "서랍을 고르지 않으면 미분류 서랍에 저장한다.")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "추가 성공",
 		useReturnTypeSchema = true)
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "서랍이 가득 참",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40932,\"message\":\"서랍에 담을 수 있는 링크 수를 넘었습니다.\",\"content\":null}")))
 	@PostMapping
 	public ResponseEntity<ApiResponse<LinkSummary>> create(@LoginMember AuthMember member,
 		@Valid @RequestBody LinkCreateRequest request) {
