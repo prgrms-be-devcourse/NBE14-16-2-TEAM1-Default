@@ -5,6 +5,7 @@ import java.util.Locale;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import com.linkproject.global.entity.BaseTimeEntity;
 import com.linkproject.global.entity.Color;
 import com.linkproject.member.entity.Member;
 
@@ -35,7 +36,7 @@ import lombok.NoArgsConstructor;
 	@UniqueConstraint(name = Tag.UK_MEMBER_NAME_KEY, columnNames = {"member_id", "name_key"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Tag {
+public class Tag extends BaseTimeEntity {
 
 	public static final int NAME_MAX_LENGTH = 20;
 	/** 회원 한 명이 가질 수 있는 태그 수. */

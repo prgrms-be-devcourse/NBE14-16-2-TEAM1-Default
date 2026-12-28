@@ -136,6 +136,19 @@ class TagServiceTest {
 				tuple("Unused", Color.GRAY, 0L));
 	}
 
+	@Test
+	void 태그와_링크_연결을_저장하면_시각이_기록된다() {
+		Tag tag = saveTag("Spring", Color.GREEN);
+		LinkTag linkTag = attach(saveLink(), tag);
+		entityManager.flush();
+		entityManager.refresh(tag);
+		entityManager.refresh(linkTag);
+
+		assertThat(tag.getCreatedAt()).isNotNull();
+		assertThat(tag.getUpdatedAt()).isNotNull();
+		assertThat(linkTag.getCreatedAt()).isNotNull();
+	}
+
 	private TagResponse create(Member member, String name) {
 		return tagService.create(member.getId(), new TagCreateRequest(name, null));
 	}
@@ -150,8 +163,10 @@ class TagServiceTest {
 		return link;
 	}
 
-	private void attach(Link link, Tag tag) {
-		entityManager.persist(LinkTag.create(link, tag));
+	private LinkTag attach(Link link, Tag tag) {
+		LinkTag linkTag = LinkTag.create(link, tag);
+		entityManager.persist(linkTag);
+		return linkTag;
 	}
 
 	private static void assertDuplicate(Runnable action) {

@@ -2,6 +2,7 @@ package com.linkproject.tag.entity;
 
 import java.io.Serializable;
 
+import com.linkproject.global.entity.BaseCreatedTimeEntity;
 import com.linkproject.link.entity.Link;
 
 import jakarta.persistence.Column;
@@ -27,7 +28,7 @@ import lombok.NoArgsConstructor;
 @Table(name = "link_tag", indexes = @Index(name = "idx_link_tag_tag", columnList = "tag_id"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class LinkTag {
+public class LinkTag extends BaseCreatedTimeEntity {
 
 	@EmbeddedId
 	private Id id;
