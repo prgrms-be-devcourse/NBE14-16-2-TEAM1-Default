@@ -2,45 +2,47 @@ package com.linkproject.link.dto;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
-import com.linkproject.link.entity.EnrichStatus;
 import com.linkproject.link.entity.Link;
+import com.linkproject.link.entity.PreviewStatus;
 
-/**
- * 링크 응답 객체 (API 명세 2-2). 링크 추가·상세 조회·수정 응답에 쓴다.
- */
+/** 링크 상세 (API 명세 7장). 링크 객체에 읽은 시각을 더한다. 상세 조회·수정 응답에 쓴다. */
 public record LinkDetailResponse(
 	Long linkId,
+	Long collectionId,
+	String collectionName,
 	String url,
 	String title,
 	String memo,
-	Long collectionId,
-	String collectionName,
-	boolean favorite,
+	String description,
+	String thumbnailUrl,
+	PreviewStatus previewStatus,
+	List<LinkTagResponse> tags,
 	boolean read,
+	boolean favorite,
+	LocalDate remindDate,
 	LocalDateTime readAt,
-	LocalDate dueDate,
-	boolean overdue,
-	EnrichStatus enrichStatus,
 	LocalDateTime createdAt,
 	LocalDateTime updatedAt
 ) {
 
-	public static LinkDetailResponse from(Link link, LocalDate today) {
-		LocalDate dueDate = link.getDueDate();
+	public static LinkDetailResponse from(Link link) {
 		return new LinkDetailResponse(
 			link.getId(),
+			link.getCollectionId(),
+			link.getCollection().getName(),
 			link.getUrl(),
 			link.getTitle(),
 			link.getMemo(),
-			link.getCollectionId(),
-			link.getCollection().getName(),
-			link.isFavorite(),
+			link.getDescription(),
+			link.getThumbnailUrl(),
+			link.getPreviewStatus(),
+			List.of(),
 			link.isRead(),
+			link.isFavorite(),
+			link.getRemindDate(),
 			link.getReadAt(),
-			dueDate,
-			dueDate != null && dueDate.isBefore(today),
-			link.getEnrichStatus(),
 			link.getCreatedAt(),
 			link.getUpdatedAt()
 		);

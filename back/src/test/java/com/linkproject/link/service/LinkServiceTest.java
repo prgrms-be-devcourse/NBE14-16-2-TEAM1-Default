@@ -15,8 +15,8 @@ import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.global.error.ErrorCode;
 import com.linkproject.link.dto.LinkCreateRequest;
-import com.linkproject.link.dto.LinkDetailResponse;
-import com.linkproject.link.entity.EnrichStatus;
+import com.linkproject.link.dto.LinkSummary;
+import com.linkproject.link.entity.PreviewStatus;
 import com.linkproject.link.exception.LinkErrorCode;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.repository.MemberRepository;
@@ -48,7 +48,7 @@ class LinkServiceTest {
 
 	@Test
 	void 서랍을_고르지_않으면_미분류_서랍에_저장된다() {
-		LinkDetailResponse response = linkService.create(me.getId(),
+		LinkSummary response = linkService.create(me.getId(),
 			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", "메모", null));
 
 		assertThat(response.linkId()).isNotNull();
@@ -58,13 +58,13 @@ class LinkServiceTest {
 		assertThat(response.memo()).isEqualTo("메모");
 		assertThat(response.read()).isFalse();
 		assertThat(response.favorite()).isFalse();
-		assertThat(response.enrichStatus()).isEqualTo(EnrichStatus.PENDING);
+		assertThat(response.previewStatus()).isEqualTo(PreviewStatus.PENDING);
 		assertThat(response.createdAt()).isNotNull();
 	}
 
 	@Test
 	void 고른_서랍에_저장된다() {
-		LinkDetailResponse response = linkService.create(me.getId(),
+		LinkSummary response = linkService.create(me.getId(),
 			new LinkCreateRequest("https://spring.io/blog", null, null, devCollection.getId()));
 
 		assertThat(response.collectionId()).isEqualTo(devCollection.getId());
@@ -73,7 +73,7 @@ class LinkServiceTest {
 
 	@Test
 	void 제목을_비우면_URL이_제목이_된다() {
-		LinkDetailResponse response = linkService.create(me.getId(),
+		LinkSummary response = linkService.create(me.getId(),
 			new LinkCreateRequest("https://spring.io/blog", "", null, null));
 
 		assertThat(response.title()).isEqualTo("https://spring.io/blog");
@@ -93,7 +93,7 @@ class LinkServiceTest {
 	void 다른_서랍이면_같은_URL도_저장할_수_있다() {
 		linkService.create(me.getId(), new LinkCreateRequest("https://spring.io/blog", null, null, null));
 
-		LinkDetailResponse response = linkService.create(me.getId(),
+		LinkSummary response = linkService.create(me.getId(),
 			new LinkCreateRequest("https://spring.io/blog", null, null, devCollection.getId()));
 
 		assertThat(response.collectionId()).isEqualTo(devCollection.getId());

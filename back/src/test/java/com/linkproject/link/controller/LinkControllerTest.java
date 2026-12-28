@@ -63,7 +63,7 @@ class LinkControllerTest {
 			.andExpect(jsonPath("$.content.title").value("Spring Blog"))
 			.andExpect(jsonPath("$.content.collectionName").value(Collection.DEFAULT_NAME))
 			.andExpect(jsonPath("$.content.read").value(false))
-			.andExpect(jsonPath("$.content.enrichStatus").value("PENDING"));
+			.andExpect(jsonPath("$.content.previewStatus").value("PENDING"));
 	}
 
 	@Test
@@ -97,7 +97,7 @@ class LinkControllerTest {
 			.andExpect(jsonPath("$.code").value(200))
 			.andExpect(jsonPath("$.content.linkId").value(linkId))
 			.andExpect(jsonPath("$.content.title").value("Spring Blog"))
-			.andExpect(jsonPath("$.content.overdue").value(false));
+			.andExpect(jsonPath("$.content.tags").isEmpty());
 	}
 
 	@Test

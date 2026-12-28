@@ -18,7 +18,7 @@ import com.linkproject.global.error.ErrorCode;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkDetailResponse;
 import com.linkproject.link.dto.LinkUpdateRequest;
-import com.linkproject.link.entity.EnrichStatus;
+import com.linkproject.link.entity.PreviewStatus;
 import com.linkproject.link.exception.LinkErrorCode;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.repository.MemberRepository;
@@ -79,13 +79,13 @@ class LinkUpdateServiceTest {
 
 	@Test
 	void URL이_바뀌면_보강을_처음부터_다시_한다() {
-		execute("update link set enrich_status = 'FAILED' where id = :id");
+		execute("update link set preview_status = 'FAILED' where id = :id");
 
 		LinkDetailResponse response = update("https://kotlinlang.org", null, null);
 
 		assertThat(response.url()).isEqualTo("https://kotlinlang.org");
 		assertThat(response.title()).isEqualTo("Spring Blog");
-		assertThat(response.enrichStatus()).isEqualTo(EnrichStatus.PENDING);
+		assertThat(response.previewStatus()).isEqualTo(PreviewStatus.PENDING);
 	}
 
 	@Test
@@ -112,12 +112,12 @@ class LinkUpdateServiceTest {
 
 	@Test
 	void 지금과_같은_URL을_보내면_보강을_다시_하지_않는다() {
-		execute("update link set enrich_status = 'DONE' where id = :id");
+		execute("update link set preview_status = 'DONE' where id = :id");
 
 		LinkDetailResponse response = update("https://spring.io/blog", null, null);
 
 		assertThat(response.url()).isEqualTo("https://spring.io/blog");
-		assertThat(response.enrichStatus()).isEqualTo(EnrichStatus.DONE);
+		assertThat(response.previewStatus()).isEqualTo(PreviewStatus.DONE);
 	}
 
 	@Test

@@ -3,7 +3,6 @@ package com.linkproject.link.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -145,14 +144,13 @@ class LinkListServiceTest {
 	}
 
 	@Test
-	void 마감일이_오늘보다_이전이면_마감이다() {
-		LocalDate today = LocalDate.now();
-		execute("update link set due_date = :value where id = :id", today.minusDays(1), linkA);
-		execute("update link set due_date = :value where id = :id", today, linkB);
+	void 휴지통에_있는_링크는_목록과_개수에서_빠진다() {
+		execute("update link set deleted_at = :value where id = :id", LocalDateTime.now(), linkA);
 
-		PageResponse<LinkSummary> page = list(null, Sort.by(Sort.Direction.ASC, "title"));
+		PageResponse<LinkSummary> page = list(null, latest());
 
-		assertThat(page.items()).extracting(LinkSummary::overdue).containsExactly(true, false, false);
+		assertThat(page.items()).extracting(LinkSummary::title).containsExactly("C", "B");
+		assertThat(page.totalElements()).isEqualTo(2);
 	}
 
 	private PageResponse<LinkSummary> list(Boolean read, Sort sort) {

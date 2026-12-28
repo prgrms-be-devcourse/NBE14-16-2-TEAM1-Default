@@ -17,7 +17,7 @@ import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkDetailResponse;
-import com.linkproject.link.entity.EnrichStatus;
+import com.linkproject.link.entity.PreviewStatus;
 import com.linkproject.link.exception.LinkErrorCode;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.repository.MemberRepository;
@@ -56,10 +56,10 @@ class LinkDetailServiceTest {
 	@Test
 	void 내_링크는_모든_필드가_채워져_나온다() {
 		LocalDateTime readAt = LocalDateTime.of(2026, 12, 20, 9, 0);
-		LocalDate dueDate = LocalDate.now().plusDays(7);
+		LocalDate remindDate = LocalDate.now().plusDays(7);
 		execute("update link set read_at = :value where id = :id", readAt);
-		execute("update link set due_date = :value where id = :id", dueDate);
-		execute("update link set enrich_status = :value where id = :id", "FAILED");
+		execute("update link set remind_date = :value where id = :id", remindDate);
+		execute("update link set preview_status = :value where id = :id", "FAILED");
 
 		LinkDetailResponse response = linkService.getLink(me.getId(), linkId);
 
@@ -72,9 +72,11 @@ class LinkDetailServiceTest {
 		assertThat(response.favorite()).isFalse();
 		assertThat(response.read()).isTrue();
 		assertThat(response.readAt()).isEqualTo(readAt);
-		assertThat(response.dueDate()).isEqualTo(dueDate);
-		assertThat(response.overdue()).isFalse();
-		assertThat(response.enrichStatus()).isEqualTo(EnrichStatus.FAILED);
+		assertThat(response.remindDate()).isEqualTo(remindDate);
+		assertThat(response.previewStatus()).isEqualTo(PreviewStatus.FAILED);
+		assertThat(response.description()).isNull();
+		assertThat(response.thumbnailUrl()).isNull();
+		assertThat(response.tags()).isEmpty();
 		assertThat(response.createdAt()).isNotNull();
 		assertThat(response.updatedAt()).isNotNull();
 	}
@@ -92,28 +94,10 @@ class LinkDetailServiceTest {
 	}
 
 	@Test
-	void 마감일이_어제면_마감이다() {
-		assertThat(overdueWhenDueDate(LocalDate.now().minusDays(1))).isTrue();
-	}
+	void 휴지통에_있는_링크면_링크를_찾을_수_없다() {
+		execute("update link set deleted_at = :value where id = :id", LocalDateTime.now());
 
-	@Test
-	void 마감일이_오늘이면_마감이_아니다() {
-		assertThat(overdueWhenDueDate(LocalDate.now())).isFalse();
-	}
-
-	@Test
-	void 마감일이_내일이면_마감이_아니다() {
-		assertThat(overdueWhenDueDate(LocalDate.now().plusDays(1))).isFalse();
-	}
-
-	@Test
-	void 마감일이_없으면_마감이_아니다() {
-		assertThat(linkService.getLink(me.getId(), linkId).overdue()).isFalse();
-	}
-
-	private boolean overdueWhenDueDate(LocalDate dueDate) {
-		execute("update link set due_date = :value where id = :id", dueDate);
-		return linkService.getLink(me.getId(), linkId).overdue();
+		assertNotFound(() -> linkService.getLink(me.getId(), linkId));
 	}
 
 	/** 아직 기능이 없는 값(읽은 시각·마감일·보강 상태)을 SQL로 바꾸고, 다음 조회가 DB에서 다시 읽도록 비운다. */

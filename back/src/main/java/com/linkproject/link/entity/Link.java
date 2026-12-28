@@ -45,14 +45,16 @@ import lombok.NoArgsConstructor;
 @Table(
 	name = "link",
 	indexes = {
-		// 서랍별 최근 등록순 목록
-		@Index(name = "idx_link_collection_created", columnList = "collection_id, created_at"),
-		// 미열람 알림 대상 (저장 7일 경과·안 읽음·알림 전)
-		@Index(name = "idx_link_member_unread", columnList = "member_id, read_at, reminded_at, created_at"),
+		// 서랍별 최근 등록순 목록, 서랍별 링크 수
+		@Index(name = "idx_link_collection_created", columnList = "collection_id, deleted_at, created_at"),
+		// 미열람 알림 대상
+		@Index(name = "idx_link_member_unread", columnList = "member_id, read_at, unread_since"),
 		// 즐겨찾기 모아 보기
 		@Index(name = "idx_link_member_favorite", columnList = "member_id, is_favorite"),
-		// 마감일 조회
-		@Index(name = "idx_link_member_due_date", columnList = "member_id, due_date")
+		// 리마인드 알림 대상
+		@Index(name = "idx_link_remind_date", columnList = "remind_date"),
+		// 휴지통 자동 삭제 대상
+		@Index(name = "idx_link_deleted_at", columnList = "deleted_at")
 	}
 )
 @Getter
@@ -62,6 +64,7 @@ public class Link extends BaseTimeEntity {
 	public static final int URL_MAX_LENGTH = 2048;
 	public static final int TITLE_MAX_LENGTH = 100;
 	public static final int MEMO_MAX_LENGTH = 500;
+	public static final int DESCRIPTION_MAX_LENGTH = 300;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -82,6 +85,10 @@ public class Link extends BaseTimeEntity {
 	@Column(name = "title", nullable = false, length = TITLE_MAX_LENGTH)
 	private String title;
 
+	/** 제목을 비워 둬서 자동으로 채웠으면 true, 직접 입력했으면 false */
+	@Column(name = "auto_title", nullable = false)
+	private boolean autoTitle;
+
 	@Column(name = "memo", length = MEMO_MAX_LENGTH)
 	private String memo;
 
@@ -89,30 +96,57 @@ public class Link extends BaseTimeEntity {
 	@Column(name = "read_at")
 	private LocalDateTime readAt;
 
-	/** 미열람 알림을 보낸 시각. 값이 있으면 다시 알리지 않고, 안 읽음으로 되돌리면 null로 초기화해 다시 알림 대상이 된다 (D-19) */
-	@Column(name = "reminded_at")
-	private LocalDateTime remindedAt;
+	/** 미열람 알림 기준 날짜. 저장한 날이고, 안 읽음으로 되돌리면 되돌린 날 */
+	@Column(name = "unread_since", nullable = false)
+	private LocalDate unreadSince;
+
+	/** 미열람 알림을 보낸 횟수 (최대 3번) */
+	@Column(name = "unread_notify_count", nullable = false)
+	private int unreadNotifyCount;
+
+	/** 마지막으로 미열람 알림을 보낸 날짜 */
+	@Column(name = "last_unread_notified_date")
+	private LocalDate lastUnreadNotifiedDate;
+
+	/** 마지막으로 원문을 연 시각 */
+	@Column(name = "visited_at")
+	private LocalDateTime visitedAt;
+
+	/** 휴지통으로 옮긴 시각. null이 아니면 휴지통에 있는 링크다 */
+	@Column(name = "deleted_at")
+	private LocalDateTime deletedAt;
+
+	/** 원문의 설명 */
+	@Column(name = "description", length = DESCRIPTION_MAX_LENGTH)
+	private String description;
+
+	/** 원문의 og:image 주소 */
+	@Column(name = "thumbnail_url", length = URL_MAX_LENGTH)
+	private String thumbnailUrl;
 
 	/** 페이지에서 제목을 가져오는 상태 */
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
-	@Column(name = "enrich_status", nullable = false, length = 10)
-	private EnrichStatus enrichStatus;
+	@Column(name = "preview_status", nullable = false, length = 10)
+	private PreviewStatus previewStatus;
 
 	@Column(name = "is_favorite", nullable = false)
 	private boolean favorite;
 
-	@Column(name = "due_date")
-	private LocalDate dueDate;
+	@Column(name = "remind_date")
+	private LocalDate remindDate;
 
-	private Link(Member member, Collection collection, String url, String title, String memo) {
+	private Link(Member member, Collection collection, String url, String title, boolean autoTitle, String memo) {
 		this.member = member;
 		this.collection = collection;
 		this.url = url;
 		this.title = title;
+		this.autoTitle = autoTitle;
 		this.memo = memo;
-		this.enrichStatus = EnrichStatus.PENDING;
+		this.previewStatus = PreviewStatus.PENDING;
 		this.favorite = false;
+		this.unreadSince = LocalDate.now();
+		this.unreadNotifyCount = 0;
 	}
 
 	/**
@@ -129,7 +163,7 @@ public class Link extends BaseTimeEntity {
 			throw new IllegalArgumentException("다른 회원의 서랍에는 링크를 저장할 수 없습니다.");
 		}
 		String trimmedUrl = url.strip();
-		return new Link(member, collection, trimmedUrl, titleOrUrl(title, trimmedUrl), memo);
+		return new Link(member, collection, trimmedUrl, titleOrUrl(title, trimmedUrl), isBlank(title), memo);
 	}
 
 	/** 회원 ID. member는 지연 로딩이지만 ID만 꺼낼 때는 회원을 조회하지 않는다. */
@@ -172,7 +206,7 @@ public class Link extends BaseTimeEntity {
 
 	/** 보강 상태를 PENDING으로 되돌린다. URL을 바꿀 때 쓴다. */
 	public void resetEnrichment() {
-		this.enrichStatus = EnrichStatus.PENDING;
+		this.previewStatus = PreviewStatus.PENDING;
 	}
 
 	/**
@@ -185,17 +219,21 @@ public class Link extends BaseTimeEntity {
 		if (newTitle != null && !newTitle.isBlank() && hasDefaultTitle()) {
 			this.title = cut(newTitle.strip(), TITLE_MAX_LENGTH);
 		}
-		this.enrichStatus = EnrichStatus.DONE;
+		this.previewStatus = PreviewStatus.DONE;
 	}
 
 	/** 자동 보강 실패. 링크는 그대로 두고 상태만 남긴다. */
 	public void failEnrichment() {
-		this.enrichStatus = EnrichStatus.FAILED;
+		this.previewStatus = PreviewStatus.FAILED;
 	}
 
 	/** 사용자가 제목을 비워 저장해서 URL이 제목으로 들어가 있는지. */
 	private boolean hasDefaultTitle() {
 		return title.equals(titleOrUrl(null, url));
+	}
+
+	private static boolean isBlank(String text) {
+		return text == null || text.isBlank();
 	}
 
 	private static String cut(String value, int maxLength) {

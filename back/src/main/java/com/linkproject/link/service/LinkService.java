@@ -1,6 +1,5 @@
 package com.linkproject.link.service;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -50,7 +49,7 @@ public class LinkService {
 
 	/** 링크 추가 (LINK-01). 서랍을 고르지 않으면 미분류 서랍에 저장한다. */
 	@Transactional
-	public LinkDetailResponse create(Long memberId, LinkCreateRequest request) {
+	public LinkSummary create(Long memberId, LinkCreateRequest request) {
 		Collection collection = request.collectionId() == null
 			? collectionService.getDefaultCollection(memberId)
 			: collectionService.getMyCollection(memberId, request.collectionId());
@@ -60,7 +59,7 @@ public class LinkService {
 		Link saved = linkRepository.save(
 			Link.create(collection.getMember(), collection, request.url(), request.title(), request.memo()));
 		eventPublisher.publishEvent(new LinkEnrichRequestedEvent(saved.getId()));
-		return LinkDetailResponse.from(saved, LocalDate.now());
+		return LinkSummary.from(saved);
 	}
 
 	/** 서랍의 링크 목록 (LINK-02). 남의 서랍이면 40420, 허용하지 않은 정렬이면 40000. */
@@ -69,15 +68,14 @@ public class LinkService {
 		collectionService.getMyCollection(memberId, collectionId);
 		validateSort(pageable.getSort());
 
-		LocalDate today = LocalDate.now();
 		Page<Link> links = linkRepository.findPageByCollectionId(collectionId, read, withIdTieBreaker(pageable));
-		return PageResponse.from(links, link -> LinkSummary.from(link, today));
+		return PageResponse.from(links, LinkSummary::from);
 	}
 
 	/** 링크 상세 (LINK-03). 없거나 남의 링크면 40430. 상세를 볼 때 읽음 처리(D-18)는 이 메서드에 넣는다. */
 	public LinkDetailResponse getLink(Long memberId, Long linkId) {
 		Link link = findMyLink(memberId, linkId);
-		return LinkDetailResponse.from(link, LocalDate.now());
+		return LinkDetailResponse.from(link);
 	}
 
 	/**
@@ -98,7 +96,7 @@ public class LinkService {
 		}
 		// 수정 시각(updatedAt)은 DB에 반영할 때 채워지므로, 응답을 만들기 전에 반영한다
 		linkRepository.flush();
-		return LinkDetailResponse.from(link, LocalDate.now());
+		return LinkDetailResponse.from(link);
 	}
 
 	/** 자동 보강이 읽을 링크 URL. 그사이 링크가 삭제되었으면 비어 있다. */

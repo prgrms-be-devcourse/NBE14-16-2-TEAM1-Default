@@ -28,7 +28,7 @@ import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkUpdateRequest;
-import com.linkproject.link.entity.EnrichStatus;
+import com.linkproject.link.entity.PreviewStatus;
 import com.linkproject.link.entity.Link;
 import com.linkproject.link.repository.LinkRepository;
 import com.linkproject.link.service.LinkService;
@@ -96,7 +96,7 @@ class LinkEnrichServiceTest {
 		linkEnrichService.enrich(linkId);
 
 		Link link = linkRepository.findById(linkId).orElseThrow();
-		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.DONE);
+		assertThat(link.getPreviewStatus()).isEqualTo(PreviewStatus.DONE);
 		assertThat(link.getTitle()).isEqualTo("Spring Blog");
 	}
 
@@ -107,7 +107,7 @@ class LinkEnrichServiceTest {
 		linkEnrichService.enrich(linkId);
 
 		Link link = linkRepository.findById(linkId).orElseThrow();
-		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.DONE);
+		assertThat(link.getPreviewStatus()).isEqualTo(PreviewStatus.DONE);
 		assertThat(link.getTitle()).isEqualTo("내가 붙인 제목");
 	}
 
@@ -119,7 +119,7 @@ class LinkEnrichServiceTest {
 		linkEnrichService.enrich(linkId);
 
 		Link link = linkRepository.findById(linkId).orElseThrow();
-		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.DONE);
+		assertThat(link.getPreviewStatus()).isEqualTo(PreviewStatus.DONE);
 		assertThat(link.getTitle()).isEqualTo(URL);
 	}
 
@@ -131,7 +131,7 @@ class LinkEnrichServiceTest {
 		linkEnrichService.enrich(linkId);
 
 		Link link = linkRepository.findById(linkId).orElseThrow();
-		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.FAILED);
+		assertThat(link.getPreviewStatus()).isEqualTo(PreviewStatus.FAILED);
 		assertThat(link.getTitle()).isEqualTo(URL);
 	}
 
@@ -145,7 +145,7 @@ class LinkEnrichServiceTest {
 		linkEnrichService.enrich(linkId);
 
 		Link link = linkRepository.findById(linkId).orElseThrow();
-		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.DONE);
+		assertThat(link.getPreviewStatus()).isEqualTo(PreviewStatus.DONE);
 	}
 
 	@Test
@@ -159,8 +159,8 @@ class LinkEnrichServiceTest {
 	void 링크를_저장하면_커밋_뒤_비동기로_보강된다() {
 		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null)).linkId();
 
-		Link link = awaitLink(linkId, found -> found.getEnrichStatus() != EnrichStatus.PENDING);
-		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.DONE);
+		Link link = awaitLink(linkId, found -> found.getPreviewStatus() != PreviewStatus.PENDING);
+		assertThat(link.getPreviewStatus()).isEqualTo(PreviewStatus.DONE);
 		assertThat(link.getTitle()).isEqualTo("Spring Blog");
 	}
 
@@ -181,8 +181,8 @@ class LinkEnrichServiceTest {
 
 		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, "제목", "메모", null)).linkId();
 
-		Link link = awaitLink(linkId, found -> found.getEnrichStatus() != EnrichStatus.PENDING);
-		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.FAILED);
+		Link link = awaitLink(linkId, found -> found.getPreviewStatus() != PreviewStatus.PENDING);
+		assertThat(link.getPreviewStatus()).isEqualTo(PreviewStatus.FAILED);
 		assertThat(link.getTitle()).isEqualTo("제목");
 		assertThat(link.getMemo()).isEqualTo("메모");
 	}
@@ -200,7 +200,7 @@ class LinkEnrichServiceTest {
 
 		Link link = linkRepository.findById(linkId).orElseThrow();
 		assertThat(link.getUrl()).isEqualTo(NEW_URL);
-		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.PENDING);
+		assertThat(link.getPreviewStatus()).isEqualTo(PreviewStatus.PENDING);
 		assertThat(link.getTitle()).as("옛 페이지 제목을 쓰지 않는다").isEqualTo(NEW_URL);
 	}
 
@@ -219,7 +219,7 @@ class LinkEnrichServiceTest {
 
 		Link link = linkRepository.findById(linkId).orElseThrow();
 		assertThat(link.getMemo()).isEqualTo("메모");
-		assertThat(link.getEnrichStatus()).isEqualTo(EnrichStatus.DONE);
+		assertThat(link.getPreviewStatus()).isEqualTo(PreviewStatus.DONE);
 		assertThat(link.getTitle()).isEqualTo("Spring Blog");
 	}
 
@@ -227,13 +227,13 @@ class LinkEnrichServiceTest {
 	void URL을_바꾸면_커밋_뒤_새_URL로_다시_보강한다() {
 		when(pageFetcher.fetch(URL)).thenReturn(PageFetchResult.success("", "본문 내용"));
 		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null)).linkId();
-		awaitLink(linkId, found -> found.getEnrichStatus() == EnrichStatus.DONE);
+		awaitLink(linkId, found -> found.getPreviewStatus() == PreviewStatus.DONE);
 		when(pageFetcher.fetch(NEW_URL)).thenReturn(PageFetchResult.success("Kotlin Docs", "새 본문"));
 
 		linkService.update(me.getId(), linkId, new LinkUpdateRequest(NEW_URL, null, null));
 
 		verify(pageFetcher, timeout(ASYNC_WAIT_MILLIS)).fetch(NEW_URL);
-		Link link = awaitLink(linkId, found -> found.getEnrichStatus() == EnrichStatus.DONE);
+		Link link = awaitLink(linkId, found -> found.getPreviewStatus() == PreviewStatus.DONE);
 		assertThat(link.getUrl()).isEqualTo(NEW_URL);
 		assertThat(link.getTitle()).isEqualTo("Kotlin Docs");
 	}
@@ -245,7 +245,7 @@ class LinkEnrichServiceTest {
 		linkService.update(me.getId(), linkId, new LinkUpdateRequest(URL, "새 제목", null));
 
 		verify(linkEnrichListener, times(1)).onEnrichRequested(any());
-		awaitLink(linkId, found -> found.getEnrichStatus() != EnrichStatus.PENDING);
+		awaitLink(linkId, found -> found.getPreviewStatus() != PreviewStatus.PENDING);
 	}
 
 	private Long saveLink(String title) {

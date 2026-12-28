@@ -59,7 +59,7 @@ class CollectionLinkControllerTest {
 			.andExpect(jsonPath("$.content.items.length()").value(2))
 			.andExpect(jsonPath("$.content.items[0].linkId").isNumber())
 			.andExpect(jsonPath("$.content.items[0].collectionName").value(Collection.DEFAULT_NAME))
-			.andExpect(jsonPath("$.content.items[0].overdue").value(false))
+			.andExpect(jsonPath("$.content.items[0].previewStatus").value("PENDING"))
 			.andExpect(jsonPath("$.content.page").value(0))
 			.andExpect(jsonPath("$.content.size").value(20))
 			.andExpect(jsonPath("$.content.totalElements").value(2))
