@@ -27,7 +27,7 @@ import lombok.NoArgsConstructor;
  * Refresh Token. 컬럼과 제약은 ERD refresh_token을 따른다. 로그인한 기기(브라우저)마다 유효한 행이 하나씩 있다.
  *
  * <ul>
- *   <li>토큰 원문은 저장하지 않고 SHA-256 해시만 저장한다</li>
+ *   <li>토큰 원문은 저장하지 않고 HMAC-SHA256 해시만 저장한다</li>
  *   <li>재발급하면 행을 지우지 않고 revoked_at을 기록한다. 그 토큰이 다시 오면 탈취로 본다</li>
  *   <li>한 기기에서 재발급으로 이어진 토큰은 family_id가 같다. 로그아웃하면 이 묶음을 함께 지운다</li>
  * </ul>

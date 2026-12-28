@@ -27,6 +27,7 @@ import com.linkproject.auth.jwt.JwtTokenProvider;
 import com.linkproject.auth.repository.RefreshTokenRepository;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.global.error.ErrorCode;
+import com.linkproject.global.token.TokenHasher;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.MemberStatus;
 import com.linkproject.member.repository.MemberRepository;
@@ -42,6 +43,9 @@ class RefreshTokenServiceTest {
 
 	@Autowired
 	private RefreshTokenService refreshTokenService;
+
+	@Autowired
+	private TokenHasher tokenHasher;
 
 	@Autowired
 	private JwtTokenProvider jwtTokenProvider;
@@ -72,7 +76,7 @@ class RefreshTokenServiceTest {
 	}
 
 	private RefreshToken find(String token) {
-		return refreshTokenRepository.findByTokenHash(RefreshTokenService.hash(token)).orElseThrow();
+		return refreshTokenRepository.findByTokenHash(tokenHasher.hash(token)).orElseThrow();
 	}
 
 	@Test
@@ -165,7 +169,7 @@ class RefreshTokenServiceTest {
 
 		// 에러로 응답해도 삭제는 롤백되지 않는다
 		assertThat(refreshTokenRepository.findAll()).extracting(RefreshToken::getTokenHash)
-			.containsExactly(RefreshTokenService.hash(otherToken));
+			.containsExactly(tokenHasher.hash(otherToken));
 		assertRefreshFails(current, AuthErrorCode.INVALID_REFRESH_TOKEN);
 		assertRefreshFails(laptop, AuthErrorCode.INVALID_REFRESH_TOKEN);
 	}
@@ -307,7 +311,7 @@ class RefreshTokenServiceTest {
 	}
 
 	private RefreshToken saveExpired(String token) {
-		return refreshTokenRepository.save(RefreshToken.issue(member, RefreshTokenService.hash(token),
+		return refreshTokenRepository.save(RefreshToken.issue(member, tokenHasher.hash(token),
 			LocalDateTime.now().minusDays(7)));
 	}
 

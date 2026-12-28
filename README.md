@@ -59,6 +59,7 @@ cd back
 
 - 프로필: 지정하지 않으면 `local`(H2 메모리 DB). 공통 설정은 `application.yml`, 환경별 설정은 `application-{프로필}.yml`
 - JWT 서명 키: 환경변수 `JWT_SECRET`(32바이트 이상). `local`에서는 비워 두면 서버를 켤 때마다 임의의 키를 만들므로 설정하지 않아도 된다. 다른 프로필에서 비어 있으면 서버가 켜지지 않는다
+- 토큰 비밀키: 환경변수 `TOKEN_SECRET`(32바이트 이상). Refresh Token 등을 해시할 때 쓴다. 비워 뒀을 때의 동작은 `JWT_SECRET`과 같고, 두 값은 서로 다르게 정한다
 - 시간대: KST(Asia/Seoul)
 - Swagger UI: http://localhost:8080/swagger-ui.html
 - H2 콘솔: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:linkproject`)
@@ -83,6 +84,7 @@ com.linkproject
 │   ├── error      ErrorCode, CommonErrorCode, BusinessException
 │   ├── entity     BaseTimeEntity, BaseCreatedTimeEntity, Color(서랍·태그 색상)
 │   ├── security   AuthMember, LoginMember
+│   ├── token      TokenHasher(토큰·인증번호 해시)
 │   └── config     JpaAuditingConfig, SchedulingConfig, SecurityConfig, SpringDocConfig
 ├── auth        우경빈   (에러 코드 15~19)
 ├── member      우경빈   (10~14)
