@@ -51,7 +51,7 @@ class AdminAccountInitializerTest {
 
 	@Test
 	void 관리자와_기본_서랍을_만들고_일반_로그인을_할_수_있다(CapturedOutput output) {
-		start("Admin@Example.com", PASSWORD);
+		start(" Admin@Example.com ", PASSWORD);
 
 		Member admin = memberRepository.findByEmail(EMAIL).orElseThrow();
 		assertThat(admin.getRole()).isEqualTo(Role.ADMIN);
@@ -97,13 +97,13 @@ class AdminAccountInitializerTest {
 	}
 
 	@Test
-	void 그_이메일로_가입한_회원이_있으면_관리자로_바꾸지_않는다(CapturedOutput output) {
+	void 그_이메일로_가입한_회원이_있으면_관리자로_바꾸지_않고_서버를_종료한다() {
 		Long memberId = memberService.signup(EMAIL, "UserPass1!", "링크왕");
 
-		start(EMAIL, PASSWORD);
-
+		assertThatThrownBy(() -> start(EMAIL, PASSWORD))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("ADMIN_EMAIL을 확인해 주세요");
 		assertThat(memberRepository.findById(memberId).orElseThrow().getRole()).isEqualTo(Role.USER);
 		assertThat(memberService.existsAdmin()).isFalse();
-		assertThat(output).contains("관리자 계정을 만들지 못했습니다");
 	}
 }

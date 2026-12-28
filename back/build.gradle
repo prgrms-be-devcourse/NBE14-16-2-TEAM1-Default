@@ -47,6 +47,9 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 	systemProperty 'user.timezone', 'Asia/Seoul'
+	// 컴퓨터에 관리자 환경변수가 있어도 테스트 DB에는 관리자를 만들지 않는다
+	environment 'ADMIN_EMAIL', ''
+	environment 'ADMIN_PASSWORD', ''
 }
 
 // 네이버 코딩 컨벤션 검사 (팀 코드 컨벤션). 경고가 하나라도 있으면 빌드 실패

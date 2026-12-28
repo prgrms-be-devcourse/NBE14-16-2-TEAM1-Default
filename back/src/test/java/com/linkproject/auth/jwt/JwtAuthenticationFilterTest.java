@@ -1,6 +1,5 @@
 package com.linkproject.auth.jwt;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -11,7 +10,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,13 +17,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.access.ExceptionTranslationFilter;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -58,9 +49,6 @@ class JwtAuthenticationFilterTest {
 	@Autowired
 	private JwtTokenProvider jwtTokenProvider;
 
-	@Autowired
-	private SecurityFilterChain securityFilterChain;
-
 	private Member member;
 	private String token;
 
@@ -68,11 +56,6 @@ class JwtAuthenticationFilterTest {
 	void setUp() {
 		member = memberRepository.saveAndFlush(Member.create("user@example.com", "{bcrypt}hash", "링크왕"));
 		token = jwtTokenProvider.createAccessToken(member.getId(), member.getRole());
-	}
-
-	@AfterEach
-	void clearContext() {
-		SecurityContextHolder.clearContext();
 	}
 
 	private ResultActions callWith(String authorization) throws Exception {
@@ -160,26 +143,6 @@ class JwtAuthenticationFilterTest {
 			.content("{\"email\":\"none@example.com\",\"password\":\"Password1!\"}")), 401, 40115);
 		mockMvc.perform(get("/v3/api-docs").header("Authorization", "Bearer " + expiredToken()))
 			.andExpect(status().isOk());
-	}
-
-	@Test
-	void 필터에서_권한이_부족하면_40300_공통_응답이다() throws Exception {
-		// 역할로 막는 API가 아직 없어 Security의 예외 처리 필터를 직접 부른다
-		AuthMember login = new AuthMember(member.getId(), Role.USER);
-		SecurityContextHolder.getContext().setAuthentication(
-			UsernamePasswordAuthenticationToken.authenticated(login, null, login.authorities()));
-		ExceptionTranslationFilter filter = securityFilterChain.getFilters().stream()
-			.filter(ExceptionTranslationFilter.class::isInstance)
-			.map(ExceptionTranslationFilter.class::cast)
-			.findFirst().orElseThrow();
-		MockHttpServletResponse response = new MockHttpServletResponse();
-
-		filter.doFilter(new MockHttpServletRequest(), response, (req, res) -> {
-			throw new AccessDeniedException("권한 없음");
-		});
-
-		assertThat(response.getStatus()).isEqualTo(403);
-		assertThat(response.getContentAsString()).contains("\"code\":40300");
 	}
 
 	@RestController

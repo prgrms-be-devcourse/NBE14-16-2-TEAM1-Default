@@ -27,8 +27,8 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <ul>
  *   <li>둘 다 없으면 만들지 않고 넘어간다. 로컬에서는 설정하지 않아도 된다</li>
- *   <li>하나만 있거나 가입 규칙에 맞지 않으면 서버를 띄우지 않는다</li>
- *   <li>그 이메일로 가입한 일반 회원이 있으면 관리자로 바꾸지 않는다. 다른 사람이 먼저 가입해 권한을 얻을 수 있기 때문이다</li>
+ *   <li>하나만 있거나 가입 규칙에 맞지 않으면 서버를 종료한다</li>
+ *   <li>그 이메일로 가입한 일반 회원이 있어도 서버를 종료한다. 관리자로 바꾸면 먼저 가입한 다른 사람이 권한을 얻을 수 있다</li>
  * </ul>
  */
 @Slf4j
@@ -46,7 +46,7 @@ public class AdminAccountInitializer implements ApplicationRunner {
 		@Value("${admin.email:}") String email, @Value("${admin.password:}") String password) {
 		this.memberService = memberService;
 		this.validator = validator;
-		this.email = email;
+		this.email = email.strip();
 		this.password = password;
 	}
 
@@ -61,11 +61,15 @@ public class AdminAccountInitializer implements ApplicationRunner {
 		}
 
 		validate();
+		log.info("관리자 계정을 만들었습니다. (memberId={})", createAdmin());
+	}
+
+	private Long createAdmin() {
 		try {
-			Long memberId = memberService.createAdmin(email, password, NICKNAME);
-			log.info("관리자 계정을 만들었습니다. (memberId={})", memberId);
+			return memberService.createAdmin(email, password, NICKNAME);
 		} catch (BusinessException exception) {
-			log.error("관리자 계정을 만들지 못했습니다. ADMIN_EMAIL을 확인해 주세요. ({})", exception.getMessage());
+			throw new IllegalStateException(
+				"관리자 계정을 만들지 못했습니다. ADMIN_EMAIL을 확인해 주세요. " + exception.getMessage(), exception);
 		}
 	}
 
