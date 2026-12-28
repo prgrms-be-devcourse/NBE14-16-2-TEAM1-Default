@@ -21,7 +21,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 회원. 컬럼과 제약은 ERD v3.2 member를 따른다.
+ * 회원. 컬럼과 제약은 ERD member를 따른다.
  *
  * <p>객체는 {@link #create}로만 만든다. 역할(USER)과 상태(ACTIVE) 기본값을 한곳에서 정한다.
  *
@@ -45,12 +45,16 @@ public class Member extends BaseTimeEntity {
 	@Column(nullable = false, unique = true, length = EMAIL_MAX_LENGTH)
 	private String email;
 
-	/** BCrypt 해시. 원문 비밀번호는 저장하지 않는다. */
-	@Column(nullable = false)
+	/** BCrypt 해시. 원문 비밀번호는 저장하지 않는다. 소셜 로그인 회원은 비밀번호가 없어 null이다. */
+	@Column
 	private String password;
 
 	@Column(nullable = false, length = NICKNAME_MAX_LENGTH)
 	private String nickname;
+
+	/** 프로필 이미지. null이면 기본 이미지를 보여 준다. */
+	@Column(name = "profile_image")
+	private String profileImage;
 
 	// Hibernate 7은 enum을 DB enum 타입으로 만든다. ERD대로 VARCHAR로 저장해 값을 추가해도 테이블을 바꾸지 않게 한다
 	@Enumerated(EnumType.STRING)
@@ -63,8 +67,16 @@ public class Member extends BaseTimeEntity {
 	@Column(nullable = false, length = 10)
 	private MemberStatus status;
 
+	/** 이메일 알림 수신 여부. 가입하면 켜져 있다. */
+	@Column(name = "email_notification_enabled", nullable = false)
+	private boolean emailNotificationEnabled;
+
 	@Column(name = "last_login_at")
 	private LocalDateTime lastLoginAt;
+
+	/** 마지막 접속 시각. 로그인뿐 아니라 토큰 재발급으로 이어서 쓴 것도 접속으로 본다. */
+	@Column(name = "last_access_at")
+	private LocalDateTime lastAccessAt;
 
 	@Column(name = "withdrawn_at")
 	private LocalDateTime withdrawnAt;
@@ -75,6 +87,7 @@ public class Member extends BaseTimeEntity {
 		this.nickname = nickname;
 		this.role = role;
 		this.status = MemberStatus.ACTIVE;
+		this.emailNotificationEnabled = true;
 	}
 
 	/** 일반 회원 가입. 비밀번호는 반드시 PasswordEncoder로 해시한 값을 넘긴다. */

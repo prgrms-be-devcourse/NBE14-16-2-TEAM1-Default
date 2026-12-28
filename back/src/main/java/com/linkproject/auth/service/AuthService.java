@@ -24,7 +24,7 @@ public class AuthService {
 	private final PasswordEncoder passwordEncoder;
 	private final JwtTokenProvider jwtTokenProvider;
 	private final RefreshTokenService refreshTokenService;
-	/** 없는 이메일일 때 비교할 해시. 응답 시간으로 가입 여부를 알아낼 수 없게 한다. */
+	/** 없는 이메일이거나 비밀번호가 없는 소셜 회원일 때 비교할 해시. 응답 시간으로 가입 여부를 알아낼 수 없게 한다. */
 	private final String dummyPassword;
 
 	public AuthService(MemberService memberService, PasswordEncoder passwordEncoder,
@@ -41,16 +41,17 @@ public class AuthService {
 	 * 다른 기기의 로그인은 유지한다.
 	 *
 	 * <ul>
-	 *   <li>이메일과 비밀번호 중 무엇이 틀렸는지 구분하지 않고 INVALID_CREDENTIALS로 응답한다 (D-11)</li>
+	 *   <li>이메일과 비밀번호 중 무엇이 틀렸는지 구분하지 않고 INVALID_CREDENTIALS로 응답한다.
+	 *       비밀번호가 없는 소셜 회원도 같다</li>
 	 *   <li>정지 여부는 비밀번호가 맞을 때만 알려 준다 (USER_SUSPENDED)</li>
 	 * </ul>
 	 */
 	@Transactional
 	public IssuedTokens login(String email, String rawPassword) {
 		Member member = memberService.findByEmail(email).orElse(null);
-		String encodedPassword = member == null ? dummyPassword : member.getPassword();
-		boolean matches = passwordEncoder.matches(rawPassword, encodedPassword);
-		if (member == null || !matches || member.getStatus() == MemberStatus.WITHDRAWN) {
+		boolean hasPassword = member != null && member.getPassword() != null;
+		boolean matches = passwordEncoder.matches(rawPassword, hasPassword ? member.getPassword() : dummyPassword);
+		if (!hasPassword || !matches || member.getStatus() == MemberStatus.WITHDRAWN) {
 			throw new BusinessException(AuthErrorCode.INVALID_CREDENTIALS);
 		}
 		if (!member.isActive()) {

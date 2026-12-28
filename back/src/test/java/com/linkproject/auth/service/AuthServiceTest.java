@@ -84,6 +84,15 @@ class AuthServiceTest {
 		assertLoginFails(EMAIL, PASSWORD + "a".repeat(200), AuthErrorCode.INVALID_CREDENTIALS);
 	}
 
+	/** 비밀번호가 없으면 가짜 해시와 비교하므로, 그 해시의 원문을 보내도 로그인되면 안 된다. */
+	@ParameterizedTest
+	@ValueSource(strings = {PASSWORD, "dummy-password"})
+	void 비밀번호가_없는_소셜_회원은_INVALID_CREDENTIALS다(String password) {
+		ReflectionTestUtils.setField(member, "password", null);
+
+		assertLoginFails(EMAIL, password, AuthErrorCode.INVALID_CREDENTIALS);
+	}
+
 	@Test
 	void 정지_회원은_비밀번호가_맞을_때만_USER_SUSPENDED다() {
 		ReflectionTestUtils.setField(member, "status", MemberStatus.SUSPENDED);
