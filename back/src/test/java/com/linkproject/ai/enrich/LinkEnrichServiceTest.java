@@ -30,10 +30,8 @@ import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.entity.EnrichStatus;
 import com.linkproject.link.entity.Link;
-import com.linkproject.link.entity.LinkSource;
 import com.linkproject.link.repository.LinkRepository;
 import com.linkproject.link.service.LinkService;
-import com.linkproject.link.util.UrlNormalizer;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.repository.MemberRepository;
 
@@ -194,7 +192,7 @@ class LinkEnrichServiceTest {
 		Long linkId = saveLink(null);
 		when(pageFetcher.fetch(URL)).thenAnswer(invocation -> {
 			transactionTemplate.executeWithoutResult(status -> linkRepository.findById(linkId).orElseThrow()
-				.changeUrl(NEW_URL, UrlNormalizer.hash(NEW_URL)));
+				.changeUrl(NEW_URL));
 			return PageFetchResult.success("Spring Blog", "본문 내용");
 		});
 
@@ -244,15 +242,14 @@ class LinkEnrichServiceTest {
 	void URL이_그대로면_다시_보강하지_않는다() {
 		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null)).linkId();
 
-		linkService.update(me.getId(), linkId, new LinkUpdateRequest("HTTPS://Spring.io/blog", "새 제목", null));
+		linkService.update(me.getId(), linkId, new LinkUpdateRequest(URL, "새 제목", null));
 
 		verify(linkEnrichListener, times(1)).onEnrichRequested(any());
 		awaitLink(linkId, found -> found.getEnrichStatus() != EnrichStatus.PENDING);
 	}
 
 	private Long saveLink(String title) {
-		return linkRepository.save(Link.create(me, defaultCollection, URL, UrlNormalizer.hash(URL), title, null,
-			LinkSource.MANUAL)).getId();
+		return linkRepository.save(Link.create(me, defaultCollection, URL, title, null)).getId();
 	}
 
 	/** 비동기 보강이 끝날 때까지 기다린다. */

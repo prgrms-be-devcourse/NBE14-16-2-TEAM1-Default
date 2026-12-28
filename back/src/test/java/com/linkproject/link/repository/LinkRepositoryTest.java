@@ -8,15 +8,12 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.global.support.RepositoryTest;
 import com.linkproject.link.entity.EnrichStatus;
 import com.linkproject.link.entity.Link;
-import com.linkproject.link.entity.LinkSource;
-import com.linkproject.link.util.UrlNormalizer;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.repository.MemberRepository;
 
@@ -57,7 +54,6 @@ class LinkRepositoryTest {
 		assertThat(saved.getMemberId()).isEqualTo(member.getId());
 		assertThat(saved.getCollectionId()).isEqualTo(collection.getId());
 		assertThat(saved.getEnrichStatus()).isEqualTo(EnrichStatus.PENDING);
-		assertThat(saved.getSource()).isEqualTo(LinkSource.MANUAL);
 		assertThat(saved.isRead()).isFalse();
 		assertThat(saved.isFavorite()).isFalse();
 		assertThat(saved.getCreatedAt()).isNotNull();
@@ -68,13 +64,12 @@ class LinkRepositoryTest {
 	void enum은_DB에_이름_문자열로_저장된다() {
 		Link saved = linkRepository.saveAndFlush(link(collection, "https://spring.io/blog", "Spring Blog"));
 
-		Object[] row = (Object[])entityManager
-			.createNativeQuery("select enrich_status, source from link where id = :id")
+		Object status = entityManager
+			.createNativeQuery("select enrich_status from link where id = :id")
 			.setParameter("id", saved.getId())
 			.getSingleResult();
 
-		assertThat(row[0]).isEqualTo("PENDING");
-		assertThat(row[1]).isEqualTo("MANUAL");
+		assertThat(status).isEqualTo("PENDING");
 	}
 
 	@Test
@@ -94,11 +89,11 @@ class LinkRepositoryTest {
 	}
 
 	@Test
-	void 같은_서랍에_표기만_다른_같은_URL은_저장할_수_없다() {
+	void 같은_서랍에_같은_URL을_여러_번_저장할_수_있다() {
 		linkRepository.saveAndFlush(link(collection, "https://spring.io/blog", "첫 번째"));
+		linkRepository.saveAndFlush(link(collection, "https://spring.io/blog", "두 번째"));
 
-		assertThatThrownBy(() -> linkRepository.saveAndFlush(link(collection, "HTTPS://Spring.io/blog/", "두 번째")))
-			.isInstanceOf(DataIntegrityViolationException.class);
+		assertThat(linkRepository.count()).isEqualTo(2);
 	}
 
 	@Test
@@ -107,15 +102,6 @@ class LinkRepositoryTest {
 		linkRepository.saveAndFlush(link(otherCollection, "https://spring.io/blog", "서랍 B"));
 
 		assertThat(linkRepository.count()).isEqualTo(2);
-	}
-
-	@Test
-	void 같은_서랍에_같은_URL이_있는지_확인할_수_있다() {
-		linkRepository.saveAndFlush(link(collection, "https://spring.io/blog", "Spring Blog"));
-		String hash = UrlNormalizer.hash("https://Spring.io/blog/");
-
-		assertThat(linkRepository.existsByCollectionIdAndUrlHash(collection.getId(), hash)).isTrue();
-		assertThat(linkRepository.existsByCollectionIdAndUrlHash(otherCollection.getId(), hash)).isFalse();
 	}
 
 	@Test
@@ -150,14 +136,13 @@ class LinkRepositoryTest {
 	/** Link.create는 회원·서랍이 맞는지 먼저 검사하므로, DB의 외래 키 제약은 SQL로 직접 넣어 확인한다. */
 	private void insertLinkRow(Long memberId, Long collectionId) {
 		entityManager.createNativeQuery("""
-				insert into link (member_id, collection_id, url, url_hash, title, enrich_status, source,
+				insert into link (member_id, collection_id, url, title, enrich_status,
 					is_favorite, created_at, updated_at)
-				values (:memberId, :collectionId, 'https://spring.io/blog', :urlHash, 'Spring Blog', 'PENDING',
-					'MANUAL', false, :now, :now)
+				values (:memberId, :collectionId, 'https://spring.io/blog', 'Spring Blog', 'PENDING',
+					false, :now, :now)
 				""")
 			.setParameter("memberId", memberId)
 			.setParameter("collectionId", collectionId)
-			.setParameter("urlHash", UrlNormalizer.hash("https://spring.io/blog"))
 			.setParameter("now", LocalDateTime.now())
 			.executeUpdate();
 	}
@@ -178,6 +163,6 @@ class LinkRepositoryTest {
 	}
 
 	private Link link(Collection target, String url, String title) {
-		return Link.create(member, target, url, UrlNormalizer.hash(url), title, null, LinkSource.MANUAL);
+		return Link.create(member, target, url, title, null);
 	}
 }
