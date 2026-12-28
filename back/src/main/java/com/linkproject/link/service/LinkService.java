@@ -84,10 +84,14 @@ public class LinkService {
 	/**
 	 * 링크 수정 (LINK-04). 보낸 값만 바꾸고, 없거나 남의 링크면 40430.
 	 * URL이 바뀌면 보강을 처음부터 다시 한다 (커밋 뒤 자동 보강 이벤트 발행).
+	 * 서랍을 옮길 때(LINK-06) 내 서랍이 아니면 40420, 가득 찼으면 40932이고 다른 값도 바뀌지 않는다.
 	 */
 	@Transactional
 	public LinkDetailResponse update(Long memberId, Long linkId, LinkUpdateRequest request) {
 		Link link = findMyLink(memberId, linkId);
+		if (request.collectionId() != null && !request.collectionId().equals(link.getCollectionId())) {
+			link.moveTo(linkLimitService.lockAndCheck(memberId, request.collectionId(), 1));
+		}
 		// 제목을 먼저 바꿔야, 지금 제목을 새 URL과 함께 보내도 자동 제목이 유지된다
 		if (request.title() != null) {
 			link.changeTitle(request.title());

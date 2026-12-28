@@ -184,6 +184,11 @@ public class Link {
 		return collection.getId();
 	}
 
+	/** 다른 서랍으로 옮긴다 (LINK-06). 수정일은 바꾸지 않는다. */
+	public void moveTo(Collection newCollection) {
+		this.collection = newCollection;
+	}
+
 	/** 휴지통으로 옮긴다 (LINK-05). 읽음·즐겨찾기·메모·리마인드 날짜·서랍은 그대로 둔다. */
 	public void moveToTrash(LocalDateTime now) {
 		this.deletedAt = now;

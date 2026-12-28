@@ -13,6 +13,7 @@ public enum LinkErrorCode implements ErrorCode {
 	BULK_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, 40031, "한 번에 처리할 수 있는 링크는 최대 50개입니다."),
 	LINK_NOT_FOUND(HttpStatus.NOT_FOUND, 40430, "링크를 찾을 수 없습니다."),
 	LINK_LIMIT_EXCEEDED(HttpStatus.CONFLICT, 40932, "서랍에 담을 수 있는 링크 수를 넘었습니다.");
+
 	private final HttpStatus httpStatus;
 	private final int code;
 	private final String message;
