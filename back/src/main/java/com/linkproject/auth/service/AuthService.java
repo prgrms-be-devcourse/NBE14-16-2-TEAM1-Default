@@ -37,7 +37,7 @@ public class AuthService {
 	}
 
 	/**
-	 * 로그인 (AUTH-02). 이메일과 비밀번호가 맞으면 마지막 로그인 시각을 기록하고 Access·Refresh Token을 발급한다.
+	 * 로그인 (AUTH-02). 이메일과 비밀번호가 맞으면 마지막 로그인·접속 시각을 기록하고 Access·Refresh Token을 발급한다.
 	 * 다른 기기의 로그인은 유지한다.
 	 *
 	 * <ul>
@@ -58,15 +58,15 @@ public class AuthService {
 		}
 		MemberStatusPolicy.checkUsable(member);
 
-		member.updateLastLoginAt(now);
+		member.recordLogin(now);
 		return issueTokens(member, refreshTokenService.issue(member));
 	}
 
 	/**
 	 * 토큰 재발급 (AUTH-03). Refresh Token을 새것으로 바꾸고 Access Token도 새로 발급한다.
 	 *
-	 * <p>재발급하는 동안은 다시 로그인할 일이 없으므로 마지막 로그인 시각도 갱신한다. 그러지 않으면 매일 쓰는 회원도
-	 * 브리핑 대상(최근 7일 로그인)에서 빠진다.
+	 * <p>재발급은 로그인이 아니라 이어서 쓴 것이므로 마지막 접속 시각만 갱신한다. 브리핑 대상(최근 7일 접속)을
+	 * 고를 때 쓴다.
 	 *
 	 * <p>재사용을 감지해 지운 토큰이 롤백되지 않게, 여기서도 BusinessException에는 롤백하지 않는다.
 	 */
@@ -74,7 +74,7 @@ public class AuthService {
 	public IssuedTokens refresh(String refreshToken) {
 		RefreshTokenService.RotatedToken rotated = refreshTokenService.rotate(refreshToken);
 		Member member = rotated.member();
-		member.updateLastLoginAt(LocalDateTime.now());
+		member.recordAccess(LocalDateTime.now());
 		return issueTokens(member, rotated.token());
 	}
 

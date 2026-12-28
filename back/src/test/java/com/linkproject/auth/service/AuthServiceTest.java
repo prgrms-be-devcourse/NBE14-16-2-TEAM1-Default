@@ -56,13 +56,14 @@ class AuthServiceTest {
 	}
 
 	@Test
-	void 로그인하면_회원_ID가_든_토큰을_주고_마지막_로그인_시각을_기록한다() {
+	void 로그인하면_회원_ID가_든_토큰을_주고_마지막_로그인과_접속_시각을_기록한다() {
 		assertThat(member.getLastLoginAt()).isNull();
 
 		String token = authService.login(EMAIL, PASSWORD).accessToken();
 
 		assertThat(jwtTokenProvider.getMemberId(token)).isEqualTo(member.getId());
 		assertThat(member.getLastLoginAt()).isNotNull();
+		assertThat(member.getLastAccessAt()).isEqualTo(member.getLastLoginAt());
 	}
 
 	/** 전각 공백(U+3000)은 @Email을 통과하므로 가입과 로그인이 같은 방식으로 지워야 한다 (PR #75 리뷰). */
@@ -125,6 +126,18 @@ class AuthServiceTest {
 		withdraw(LocalDateTime.now().minusDays(30));
 
 		assertLoginFails(EMAIL, PASSWORD, AuthErrorCode.INVALID_CREDENTIALS);
+	}
+
+	@Test
+	void 재발급하면_마지막_접속_시각만_바뀌고_마지막_로그인_시각은_그대로다() {
+		String refreshToken = authService.login(EMAIL, PASSWORD).refreshToken();
+		LocalDateTime yesterday = LocalDateTime.now().minusDays(1);
+		member.recordLogin(yesterday);
+
+		authService.refresh(refreshToken);
+
+		assertThat(member.getLastLoginAt()).isEqualTo(yesterday);
+		assertThat(member.getLastAccessAt()).isAfter(yesterday);
 	}
 
 	/** 회원을 읽어 둔 뒤 다른 요청이 회원 정보를 바꾸고 먼저 저장한 상황 (PR #85 리뷰). */

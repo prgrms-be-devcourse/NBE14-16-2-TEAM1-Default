@@ -109,7 +109,9 @@ class RefreshTokenServiceTest {
 		assertThat(jwtTokenProvider.getMemberId(issued.accessToken())).isEqualTo(member.getId());
 		assertThat(find(old).getRevokedAt()).isNotNull();
 		assertThat(find(issued.refreshToken()).getRevokedAt()).isNull();
-		assertThat(memberRepository.findById(member.getId()).orElseThrow().getLastLoginAt()).isNotNull();
+		Member refreshed = memberRepository.findById(member.getId()).orElseThrow();
+		assertThat(refreshed.getLastAccessAt()).isNotNull();
+		assertThat(refreshed.getLastLoginAt()).isNull();
 	}
 
 	@Test

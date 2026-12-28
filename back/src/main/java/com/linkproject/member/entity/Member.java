@@ -26,7 +26,7 @@ import lombok.NoArgsConstructor;
  *
  * <p>객체는 {@link #create}로만 만든다. 역할(USER)과 상태(ACTIVE) 기본값을 한곳에서 정한다.
  *
- * <p>수정할 때는 바뀐 컬럼만 UPDATE한다 ({@code @DynamicUpdate}). 토큰을 재발급하며 마지막 로그인 시각을 저장할 때,
+ * <p>수정할 때는 바뀐 컬럼만 UPDATE한다 ({@code @DynamicUpdate}). 토큰을 재발급하며 마지막 접속 시각을 저장할 때,
  * 동시에 바뀐 상태(정지)·비밀번호·닉네임을 이전 값으로 덮어쓰지 않는다.
  */
 @Entity
@@ -99,9 +99,15 @@ public class Member extends BaseTimeEntity {
 		return new Member(email, encodedPassword, nickname, Role.USER);
 	}
 
-	/** 로그인하거나 토큰을 재발급하면 호출한다. 브리핑 대상(최근 7일 로그인) 판단에 쓴다. */
-	public void updateLastLoginAt(LocalDateTime loginAt) {
-		this.lastLoginAt = loginAt;
+	/** 로그인하면 호출한다. 로그인도 접속이므로 마지막 접속 시각도 함께 바꾼다. */
+	public void recordLogin(LocalDateTime now) {
+		this.lastLoginAt = now;
+		this.lastAccessAt = now;
+	}
+
+	/** 토큰을 재발급하면 호출한다. 마지막 로그인 시각은 바꾸지 않는다. */
+	public void recordAccess(LocalDateTime now) {
+		this.lastAccessAt = now;
 	}
 
 	/** 정지되지 않았는지. 탈퇴 여부는 {@link #isWithdrawn()}으로 따로 확인한다. */
