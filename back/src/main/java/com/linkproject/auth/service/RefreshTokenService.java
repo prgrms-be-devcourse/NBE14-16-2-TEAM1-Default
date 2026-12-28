@@ -1,12 +1,8 @@
 package com.linkproject.auth.service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -17,6 +13,7 @@ import com.linkproject.auth.exception.AuthErrorCode;
 import com.linkproject.auth.policy.MemberStatusPolicy;
 import com.linkproject.auth.repository.RefreshTokenRepository;
 import com.linkproject.global.error.BusinessException;
+import com.linkproject.global.token.TokenHasher;
 import com.linkproject.member.entity.Member;
 
 import lombok.RequiredArgsConstructor;
@@ -35,19 +32,20 @@ public class RefreshTokenService {
 	private static final SecureRandom RANDOM = new SecureRandom();
 
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final TokenHasher tokenHasher;
 
-	/** 새 토큰을 저장하고 원문을 돌려준다. 다른 기기의 토큰은 건드리지 않는다. */
+	/** 새 묶음(family_id)의 토큰을 저장하고 원문을 돌려준다. 다른 기기의 토큰은 건드리지 않는다. */
 	@Transactional
 	public String issue(Member member) {
 		String token = generate();
-		refreshTokenRepository.save(RefreshToken.issue(member, hash(token), LocalDateTime.now()));
+		refreshTokenRepository.save(RefreshToken.issue(member, tokenHasher.hash(token), LocalDateTime.now()));
 		return token;
 	}
 
 	/**
-	 * 받은 토큰을 폐기하고 새 토큰을 발급한다 (Rotation).
+	 * 받은 토큰을 폐기하고 묶음(family_id)이 같은 새 토큰을 발급한다 (Rotation).
 	 *
-	 * <p>이미 폐기한 토큰이 다시 오면 탈취로 보고 그 회원의 토큰을 모두 지운다 (D-12). 폐기만 하면 다른 기기에 남은 토큰도
+	 * <p>이미 폐기한 토큰이 다시 오면 탈취로 보고 그 회원의 토큰을 모두 지운다. 폐기만 하면 다른 기기에 남은 토큰도
 	 * "폐기된 토큰"이 되어, 회원이 다시 로그인한 뒤 그 기기가 재발급을 요청할 때 새 로그인까지 끊긴다.
 	 *
 	 * <p>회원 행을 잠근 뒤에 상태를 확인하므로, 재발급하는 동안 정지되거나 토큰이 지워져도 새 토큰이 남지 않는다.
@@ -58,7 +56,7 @@ public class RefreshTokenService {
 	public RotatedToken rotate(String token) {
 		LocalDateTime now = LocalDateTime.now();
 		RefreshToken current = Optional.ofNullable(token)
-			.flatMap(value -> refreshTokenRepository.findByTokenHash(hash(value)))
+			.flatMap(value -> refreshTokenRepository.findByTokenHash(tokenHasher.hash(value)))
 			.filter(found -> !found.isExpired(now))
 			.orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN));
 
@@ -75,7 +73,9 @@ public class RefreshTokenService {
 			}
 			throw rejectReused(member);
 		}
-		return new RotatedToken(member, issue(member));
+		String next = generate();
+		refreshTokenRepository.save(current.next(tokenHasher.hash(next), now));
+		return new RotatedToken(member, next);
 	}
 
 	/** 그 회원의 토큰을 모두 지운다. 모든 기기에서 다시 로그인해야 한다. */
@@ -105,15 +105,5 @@ public class RefreshTokenService {
 		byte[] bytes = new byte[TOKEN_BYTES];
 		RANDOM.nextBytes(bytes);
 		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-	}
-
-	/** 토큰이 충분히 긴 무작위 값이라 BCrypt 없이 SHA-256으로 해시한다. 같은 토큰은 해시가 같아야 DB에서 찾을 수 있다. */
-	static String hash(String token) {
-		try {
-			byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
-			return HexFormat.of().formatHex(digest);
-		} catch (NoSuchAlgorithmException exception) {
-			throw new IllegalStateException("SHA-256을 쓸 수 없습니다.", exception);
-		}
 	}
 }

@@ -27,6 +27,7 @@ import com.linkproject.auth.jwt.JwtTokenProvider;
 import com.linkproject.auth.repository.RefreshTokenRepository;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.global.error.ErrorCode;
+import com.linkproject.global.token.TokenHasher;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.MemberStatus;
 import com.linkproject.member.repository.MemberRepository;
@@ -42,6 +43,9 @@ class RefreshTokenServiceTest {
 
 	@Autowired
 	private RefreshTokenService refreshTokenService;
+
+	@Autowired
+	private TokenHasher tokenHasher;
 
 	@Autowired
 	private JwtTokenProvider jwtTokenProvider;
@@ -72,7 +76,7 @@ class RefreshTokenServiceTest {
 	}
 
 	private RefreshToken find(String token) {
-		return refreshTokenRepository.findByTokenHash(RefreshTokenService.hash(token)).orElseThrow();
+		return refreshTokenRepository.findByTokenHash(tokenHasher.hash(token)).orElseThrow();
 	}
 
 	@Test
@@ -86,7 +90,9 @@ class RefreshTokenServiceTest {
 		assertThat(saved.getMember().getId()).isEqualTo(member.getId());
 		assertThat(saved.getExpiresAt()).isBetween(before.plusDays(7), LocalDateTime.now().plusDays(7).plusSeconds(1));
 		assertThat(saved.getRevokedAt()).isNull();
+		assertThat(saved.getFamilyId()).hasSize(36);
 		assertThat(saved.getCreatedAt()).isNotNull();
+		assertThat(saved.getUpdatedAt()).isNotNull();
 	}
 
 	@Test
@@ -115,6 +121,31 @@ class RefreshTokenServiceTest {
 	}
 
 	@Test
+	void 재발급을_이어_가도_family_id가_같고_기기마다_다르다() {
+		String phone = refreshTokenService.issue(member);
+		String laptop = refreshTokenService.issue(member);
+
+		String second = authService.refresh(phone).refreshToken();
+		String third = authService.refresh(second).refreshToken();
+
+		String familyId = find(phone).getFamilyId();
+		assertThat(find(second).getFamilyId()).isEqualTo(familyId);
+		assertThat(find(third).getFamilyId()).isEqualTo(familyId);
+		assertThat(find(laptop).getFamilyId()).isNotEqualTo(familyId);
+	}
+
+	@Test
+	void 토큰을_폐기하면_수정_시각도_바뀐다() {
+		String old = refreshTokenService.issue(member);
+		LocalDateTime issuedAt = find(old).getUpdatedAt();
+
+		authService.refresh(old);
+
+		RefreshToken revoked = find(old);
+		assertThat(revoked.getUpdatedAt()).isAfter(issuedAt).isEqualTo(revoked.getRevokedAt());
+	}
+
+	@Test
 	void 두_기기에서_각각_재발급할_수_있다() {
 		String phone = refreshTokenService.issue(member);
 		String laptop = refreshTokenService.issue(member);
@@ -138,7 +169,7 @@ class RefreshTokenServiceTest {
 
 		// 에러로 응답해도 삭제는 롤백되지 않는다
 		assertThat(refreshTokenRepository.findAll()).extracting(RefreshToken::getTokenHash)
-			.containsExactly(RefreshTokenService.hash(otherToken));
+			.containsExactly(tokenHasher.hash(otherToken));
 		assertRefreshFails(current, AuthErrorCode.INVALID_REFRESH_TOKEN);
 		assertRefreshFails(laptop, AuthErrorCode.INVALID_REFRESH_TOKEN);
 	}
@@ -280,7 +311,7 @@ class RefreshTokenServiceTest {
 	}
 
 	private RefreshToken saveExpired(String token) {
-		return refreshTokenRepository.save(RefreshToken.issue(member, RefreshTokenService.hash(token),
+		return refreshTokenRepository.save(RefreshToken.issue(member, tokenHasher.hash(token),
 			LocalDateTime.now().minusDays(7)));
 	}
 

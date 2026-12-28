@@ -2,6 +2,7 @@ package com.linkproject.link.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,6 +38,9 @@ public class LinkController {
 	@Operation(summary = "링크 추가 (LINK-01)", description = "서랍을 고르지 않으면 미분류 서랍에 저장한다.")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "추가 성공",
 		useReturnTypeSchema = true)
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "서랍이 가득 참",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40932,\"message\":\"서랍에 담을 수 있는 링크 수를 넘었습니다.\",\"content\":null}")))
 	@PostMapping
 	public ResponseEntity<ApiResponse<LinkSummary>> create(@LoginMember AuthMember member,
 		@Valid @RequestBody LinkCreateRequest request) {
@@ -75,5 +79,18 @@ public class LinkController {
 		@PathVariable Long linkId, @Valid @RequestBody LinkUpdateRequest request) {
 		LinkDetailResponse response = linkService.update(member.memberId(), linkId, request);
 		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	@Operation(summary = "링크 삭제 (LINK-05)", description = "휴지통으로 옮긴다. 없거나 남의 링크, 이미 휴지통에 있는 링크면 404.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "삭제 성공",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":200,\"message\":null,\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없거나 남의 링크",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40430,\"message\":\"링크를 찾을 수 없습니다.\",\"content\":null}")))
+	@DeleteMapping("/{linkId}")
+	public ResponseEntity<ApiResponse<Void>> delete(@LoginMember AuthMember member, @PathVariable Long linkId) {
+		linkService.delete(member.memberId(), linkId);
+		return ResponseEntity.ok(ApiResponse.ok());
 	}
 }

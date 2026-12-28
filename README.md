@@ -60,6 +60,7 @@ cd back
 - 프로필: 지정하지 않으면 `local`(H2 메모리 DB). 공통 설정은 `application.yml`, 환경별 설정은 `application-{프로필}.yml`
 - JWT 서명 키: 환경변수 `JWT_SECRET`(32바이트 이상). `local`에서는 비워 두면 서버를 켤 때마다 임의의 키를 만들므로 설정하지 않아도 된다. 다른 프로필에서 비어 있으면 서버가 켜지지 않는다
 - 관리자 계정: 환경변수 `ADMIN_EMAIL`, `ADMIN_PASSWORD`를 넣으면 서버를 켤 때 관리자 1명을 만든다. 규칙은 회원가입과 같고, 관리자가 이미 있으면 아무것도 하지 않는다. 둘 다 비우면 만들지 않으므로 로컬에서는 설정하지 않아도 된다. **비밀번호는 저장소에 올리지 않는다**
+- 토큰 비밀키: 환경변수 `TOKEN_SECRET`(32바이트 이상). Refresh Token을 해시하고, 수신 거부 링크 같은 서명 토큰을 만들 때 쓴다. 값을 바꾸면 모든 회원이 다시 로그인해야 하고 이전 수신 거부 링크도 쓸 수 없다. 비워 뒀을 때의 동작은 `JWT_SECRET`과 같고, 두 값은 서로 다르게 정한다
 - 시간대: KST(Asia/Seoul)
 - Swagger UI: http://localhost:8080/swagger-ui.html
 - H2 콘솔: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:linkproject`)
@@ -84,6 +85,7 @@ com.linkproject
 │   ├── error      ErrorCode, CommonErrorCode, BusinessException
 │   ├── entity     BaseTimeEntity, BaseCreatedTimeEntity, Color(서랍·태그 색상)
 │   ├── security   AuthMember, LoginMember
+│   ├── token      TokenHasher(토큰·인증번호 해시), SignedTokenProvider(복구·수신 거부 토큰)
 │   └── config     JpaAuditingConfig, SchedulingConfig, SecurityConfig, SpringDocConfig
 ├── auth        우경빈   (에러 코드 15~19)
 ├── member      우경빈   (10~14)
@@ -126,7 +128,7 @@ throw BusinessException.withMessage(AuthErrorCode.RESEND_LIMIT_EXCEEDED, "10시 
 throw new BusinessException(CommonErrorCode.INVALID_INPUT, new FieldErrorsContent(fieldErrors)); // 입력값 검증 실패를 직접 던지는 경우
 ```
 
-**엔티티** — created_at·updated_at이 있으면 `BaseTimeEntity`, created_at만 있으면 `BaseCreatedTimeEntity`를 상속한다.
+**엔티티** — created_at·updated_at이 있으면 `BaseTimeEntity`, created_at만 있으면 `BaseCreatedTimeEntity`를 상속한다. 수정일을 직접 기록하는 `Link`는 상속하지 않는다.
 
 **로그인 회원** — Controller 파라미터에 `@LoginMember AuthMember`를 붙이면 로그인 회원의 ID와 역할을 받는다. 권한 확인은 Service에서 memberId로 한다.
 

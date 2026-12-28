@@ -33,4 +33,8 @@ public interface LinkRepository extends JpaRepository<Link, Long> {
 		""")
 	Page<Link> findPageByCollectionId(@Param("collectionId") Long collectionId, @Param("read") Boolean read,
 		Pageable pageable);
+
+	/** 서랍의 링크 수. 휴지통의 링크는 세지 않는다. */
+	@Query("select count(l) from Link l where l.collection.id = :collectionId and l.deletedAt is null")
+	long countActiveByCollectionId(@Param("collectionId") Long collectionId);
 }

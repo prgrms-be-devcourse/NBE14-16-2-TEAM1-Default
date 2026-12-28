@@ -58,6 +58,7 @@ class LinkConcurrentUpdateTest {
 			.executeUpdate();
 
 		linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, "새 제목", null));
+		entityManager.flush();
 		entityManager.clear();
 
 		Link link = entityManager.find(Link.class, linkId);

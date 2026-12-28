@@ -13,12 +13,15 @@ import javax.crypto.SecretKey;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.global.error.CommonErrorCode;
 import com.linkproject.global.error.ErrorCode;
+import com.linkproject.global.token.SignedTokenProvider;
+import com.linkproject.global.token.SignedTokenPurpose;
 import com.linkproject.member.entity.Role;
 
 import io.jsonwebtoken.Claims;
@@ -40,6 +43,21 @@ class JwtTokenProviderTest {
 		String token = provider.createAccessToken(7L, Role.USER);
 
 		assertThat(provider.getMemberId(token)).isEqualTo(7L);
+	}
+
+	/** 두 비밀키(JWT_SECRET, TOKEN_SECRET)를 실수로 같게 정한 경우에도 서로 바꿔 쓸 수 없어야 한다. */
+	@ParameterizedTest
+	@EnumSource
+	void 서명_토큰과_Access_Token은_비밀키가_같아도_바꿔_쓸_수_없다(SignedTokenPurpose purpose) {
+		SignedTokenProvider signedTokenProvider = new SignedTokenProvider(key, Clock.fixed(NOW, ZoneOffset.UTC));
+		String signedToken = signedTokenProvider.create(purpose, 7L);
+		String accessToken = provider.createAccessToken(7L, Role.USER);
+
+		assertThatThrownBy(() -> provider.getMemberId(signedToken))
+			.isInstanceOf(BusinessException.class)
+			.extracting(exception -> ((BusinessException)exception).getErrorCode())
+			.isEqualTo(CommonErrorCode.INVALID_TOKEN);
+		assertThat(signedTokenProvider.getMemberId(purpose, accessToken)).isEmpty();
 	}
 
 	@Test

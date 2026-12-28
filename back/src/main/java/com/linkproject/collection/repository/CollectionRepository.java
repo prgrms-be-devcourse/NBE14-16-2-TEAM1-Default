@@ -31,6 +31,11 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 	@Query("select c from Collection c where c.id = :id and c.member.id = :memberId")
 	Optional<Collection> findByIdAndMemberId(@Param("id") Long id, @Param("memberId") Long memberId);
 
+	/** 내 서랍 행을 잠그고 조회한다. 같은 서랍의 링크 수를 늘리는 요청을 한 번에 하나씩 처리할 때 쓴다. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select c from Collection c where c.id = :id and c.member.id = :memberId")
+	Optional<Collection> findByIdAndMemberIdForUpdate(@Param("id") Long id, @Param("memberId") Long memberId);
+
 	/** 내 서랍 중 같은 이름이 있는지. 이름은 대소문자를 구분해 그대로 비교한다 (D-17). */
 	@Query("select count(c) > 0 from Collection c where c.member.id = :memberId and c.name = :name")
 	boolean existsByMemberIdAndName(@Param("memberId") Long memberId, @Param("name") String name);

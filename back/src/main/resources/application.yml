@@ -40,6 +40,9 @@ server:
 jwt:
   secret: ${JWT_SECRET:}  # Access Token 서명 키 (32바이트 이상). 비우면 local에서만 켤 때마다 임의의 키를 만든다
 
+token:
+  secret: ${TOKEN_SECRET:}  # 토큰 해시와 서명 토큰에 쓰는 비밀키 (32바이트 이상). JWT_SECRET과 다른 값을 쓴다. 비우면 위와 같다
+
 auth:
   refresh-token:
     cleanup-cron: "0 0 4 * * *"  # 만료된 Refresh Token을 지우는 시각 (매일 04:00, KST)

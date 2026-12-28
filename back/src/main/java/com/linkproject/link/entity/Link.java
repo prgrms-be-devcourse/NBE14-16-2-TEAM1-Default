@@ -9,7 +9,6 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import com.linkproject.collection.entity.Collection;
-import com.linkproject.global.entity.BaseTimeEntity;
 import com.linkproject.member.entity.Member;
 
 import jakarta.persistence.Column;
@@ -59,7 +58,7 @@ import lombok.NoArgsConstructor;
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Link extends BaseTimeEntity {
+public class Link {
 
 	public static final int URL_MAX_LENGTH = 2048;
 	public static final int TITLE_MAX_LENGTH = 100;
@@ -136,6 +135,13 @@ public class Link extends BaseTimeEntity {
 	@Column(name = "remind_date")
 	private LocalDate remindDate;
 
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private LocalDateTime createdAt;
+
+	/** 수정일. 제목·URL·메모를 바꿀 때만 기록한다 (LINK-04). 자동 갱신(@LastModifiedDate)을 쓰지 않는다 */
+	@Column(name = "updated_at", nullable = false)
+	private LocalDateTime updatedAt;
+
 	private Link(Member member, Collection collection, String url, String title, boolean autoTitle, String memo) {
 		this.member = member;
 		this.collection = collection;
@@ -147,6 +153,8 @@ public class Link extends BaseTimeEntity {
 		this.favorite = false;
 		this.unreadSince = LocalDate.now();
 		this.unreadNotifyCount = 0;
+		this.createdAt = LocalDateTime.now();
+		this.updatedAt = this.createdAt;
 	}
 
 	/**
@@ -176,32 +184,53 @@ public class Link extends BaseTimeEntity {
 		return collection.getId();
 	}
 
+	/** 휴지통으로 옮긴다 (LINK-05). 읽음·즐겨찾기·메모·리마인드 날짜·서랍은 그대로 둔다. */
+	public void moveToTrash(LocalDateTime now) {
+		this.deletedAt = now;
+	}
+
 	/** API 응답의 read 값. 별도 컬럼 없이 readAt이 있는지로 계산한다. */
 	public boolean isRead() {
 		return readAt != null;
 	}
 
-	/** 제목을 바꾼다. 빈 값이면 URL 앞 100자로 채운다 (LINK-04). */
-	public void changeTitle(String title) {
-		this.title = titleOrUrl(title, url);
+	/** 제목을 바꾼다. 빈 값이면 URL 앞 100자로 채우고 자동 제목으로 표시한다 (LINK-04). */
+	public void changeTitle(String newTitle) {
+		String value = titleOrUrl(newTitle, url);
+		if (!isBlank(newTitle) && value.equals(title)) {
+			return;
+		}
+		this.autoTitle = isBlank(newTitle);
+		if (!value.equals(title)) {
+			this.title = value;
+			touch();
+		}
 	}
 
 	/** 메모를 바꾼다. 빈 값이면 메모를 지운다 (LINK-04). */
-	public void changeMemo(String memo) {
-		this.memo = memo == null || memo.isBlank() ? null : memo;
+	public void changeMemo(String newMemo) {
+		String value = isBlank(newMemo) ? null : newMemo;
+		if (!Objects.equals(value, memo)) {
+			this.memo = value;
+			touch();
+		}
 	}
 
-	/**
-	 * URL을 바꾸고 보강을 처음부터 다시 하도록 되돌린다 (LINK-04).
-	 * 제목이 비어 있어 URL로 채워 둔 링크라면 제목도 새 URL로 바꾼다.
-	 */
-	public void changeUrl(String url) {
-		boolean titleIsUrl = title.equals(titleOrUrl(null, this.url));
-		this.url = url.strip();
-		if (titleIsUrl) {
+	/** URL을 바꾼다. 설명·썸네일은 비우고 다시 가져오며, 자동 제목이면 제목도 새 URL로 바꾼다 (LINK-04). */
+	public void changeUrl(String newUrl) {
+		this.url = newUrl.strip();
+		if (autoTitle) {
 			this.title = titleOrUrl(null, this.url);
 		}
+		this.description = null;
+		this.thumbnailUrl = null;
 		resetEnrichment();
+		touch();
+	}
+
+	/** 수정일을 지금으로 기록한다. */
+	private void touch() {
+		this.updatedAt = LocalDateTime.now();
 	}
 
 	/** 보강 상태를 PENDING으로 되돌린다. URL을 바꿀 때 쓴다. */
@@ -216,7 +245,7 @@ public class Link extends BaseTimeEntity {
 	 * @param newTitle 페이지 제목. 없으면 null이나 빈 문자열
 	 */
 	public void completeEnrichment(String newTitle) {
-		if (newTitle != null && !newTitle.isBlank() && hasDefaultTitle()) {
+		if (newTitle != null && !newTitle.isBlank() && autoTitle) {
 			this.title = cut(newTitle.strip(), TITLE_MAX_LENGTH);
 		}
 		this.previewStatus = PreviewStatus.DONE;
@@ -225,11 +254,6 @@ public class Link extends BaseTimeEntity {
 	/** 자동 보강 실패. 링크는 그대로 두고 상태만 남긴다. */
 	public void failEnrichment() {
 		this.previewStatus = PreviewStatus.FAILED;
-	}
-
-	/** 사용자가 제목을 비워 저장해서 URL이 제목으로 들어가 있는지. */
-	private boolean hasDefaultTitle() {
-		return title.equals(titleOrUrl(null, url));
 	}
 
 	private static boolean isBlank(String text) {

@@ -27,9 +27,13 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 	@Query("select m from Member m where m.id = :memberId")
 	Optional<Member> findMemberForUpdate(@Param("memberId") Long memberId);
 
-	/** 아직 쓰지 않은 토큰만 폐기한다. 같은 토큰으로 동시에 요청하면 한 요청만 1을 받는다. */
+	/**
+	 * 아직 쓰지 않은 토큰만 폐기한다. 같은 토큰으로 동시에 요청하면 한 요청만 1을 받는다.
+	 * 쿼리로 바꾸면 수정 시각이 자동으로 바뀌지 않으므로 직접 넣는다.
+	 */
 	@Modifying
-	@Query("update RefreshToken r set r.revokedAt = :now where r.id = :id and r.revokedAt is null")
+	@Query("update RefreshToken r set r.revokedAt = :now, r.updatedAt = :now "
+		+ "where r.id = :id and r.revokedAt is null")
 	int revokeIfUnused(@Param("id") Long id, @Param("now") LocalDateTime now);
 
 	@Modifying

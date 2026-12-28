@@ -12,7 +12,7 @@ import jakarta.persistence.MappedSuperclass;
 
 /**
  * created_at, updated_at이 모두 있는 엔티티가 상속한다.
- * 예: member, collection, link
+ * 예: member, collection
  */
 @MappedSuperclass
 @EntityListeners(AuditingEntityListener.class)
