@@ -18,6 +18,7 @@ import com.linkproject.global.error.ErrorCode;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkDetailResponse;
 import com.linkproject.link.dto.LinkUpdateRequest;
+import com.linkproject.link.entity.Link;
 import com.linkproject.link.entity.PreviewStatus;
 import com.linkproject.link.exception.LinkErrorCode;
 import com.linkproject.member.entity.Member;
@@ -93,6 +94,27 @@ class LinkUpdateServiceTest {
 		linkId = save("https://spring.io/guides", null, null);
 
 		assertThat(update("https://kotlinlang.org", null, null).title()).isEqualTo("https://kotlinlang.org");
+	}
+
+	@Test
+	void 페이지_제목으로_채워진_제목도_URL을_바꾸면_새_URL로_바뀐다() {
+		linkId = save("https://spring.io/guides", null, null);
+		entityManager.find(Link.class, linkId).completeEnrichment("Spring Guides");
+
+		assertThat(update("https://kotlinlang.org", null, null).title()).isEqualTo("https://kotlinlang.org");
+	}
+
+	@Test
+	void 페이지_제목을_가져와도_수정_시각은_그대로다() {
+		linkId = save("https://spring.io/guides", null, null);
+		LocalDateTime before = linkService.getLink(me.getId(), linkId).updatedAt();
+
+		entityManager.find(Link.class, linkId).completeEnrichment("Spring Guides");
+		entityManager.flush();
+
+		LinkDetailResponse response = linkService.getLink(me.getId(), linkId);
+		assertThat(response.title()).isEqualTo("Spring Guides");
+		assertThat(response.updatedAt()).isEqualTo(before);
 	}
 
 	@Test

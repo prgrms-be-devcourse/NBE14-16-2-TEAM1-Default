@@ -94,8 +94,7 @@ public class LinkService {
 		if (request.memo() != null) {
 			link.changeMemo(request.memo());
 		}
-		// 수정 시각(updatedAt)은 DB에 반영할 때 채워지므로, 응답을 만들기 전에 반영한다
-		linkRepository.flush();
+
 		return LinkDetailResponse.from(link);
 	}
 
