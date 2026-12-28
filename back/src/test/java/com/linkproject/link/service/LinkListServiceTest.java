@@ -27,7 +27,7 @@ import com.linkproject.member.repository.MemberRepository;
 
 import jakarta.persistence.EntityManager;
 
-/** 이슈 #16 완료 조건: 정렬 3종, 허용하지 않은 정렬 400, 읽음 필터, 페이지 정보, 남의 서랍 404, 마감 여부. */
+/** 이슈 #16 완료 조건: 정렬 3종, 허용하지 않은 정렬 400, 읽음 필터, 페이지 정보, 남의 서랍 404. */
 @SpringBootTest
 @Transactional
 class LinkListServiceTest {

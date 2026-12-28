@@ -21,7 +21,7 @@ import com.linkproject.link.exception.LinkErrorCode;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.repository.MemberRepository;
 
-/** 이슈 #15 완료 조건: 링크 추가(LINK-01)의 서랍 선택·중복 차단·URL 검사. 테스트마다 롤백한다. */
+/** 이슈 #15 완료 조건: 링크 추가(LINK-01)의 서랍 선택·URL 검사. 테스트마다 롤백한다. */
 @SpringBootTest
 @Transactional
 class LinkServiceTest {

@@ -24,7 +24,7 @@ import com.linkproject.member.repository.MemberRepository;
 
 import jakarta.persistence.EntityManager;
 
-/** 이슈 #17 완료 조건: 내 링크의 모든 필드, 없는 링크·남의 링크 404, 마감 여부(어제·오늘·내일·없음). */
+/** 이슈 #17 완료 조건: 내 링크의 모든 필드, 없는 링크·남의 링크 404. */
 @SpringBootTest
 @Transactional
 class LinkDetailServiceTest {

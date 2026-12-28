@@ -25,7 +25,7 @@ import com.linkproject.member.repository.MemberRepository;
 
 import jakarta.persistence.EntityManager;
 
-/** 이슈 #18 완료 조건: 보낸 값만 수정, 빈 제목·빈 메모, URL 중복 409, 자기 URL은 중복 아님, 남의 링크 404, 보강 초기화. */
+/** 이슈 #18 완료 조건: 보낸 값만 수정, 빈 제목·빈 메모, 남의 링크 404, 보강 초기화. */
 @SpringBootTest
 @Transactional
 class LinkUpdateServiceTest {

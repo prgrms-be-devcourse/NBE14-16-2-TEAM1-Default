@@ -22,7 +22,7 @@ import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.service.LinkService;
 import com.linkproject.member.entity.Member;
 
-/** 이슈 #15·#17·#18: 링크 추가(201)·상세 조회(200)·수정(200)의 응답 형식과 에러 응답(400·404·409). */
+/** 이슈 #15·#17·#18: 링크 추가(201)·상세 조회(200)·수정(200)의 응답 형식과 에러 응답(400·404). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
