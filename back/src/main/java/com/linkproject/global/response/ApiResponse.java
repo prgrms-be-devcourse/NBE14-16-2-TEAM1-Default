@@ -8,7 +8,7 @@ import com.linkproject.global.error.ErrorCode;
  * <ul>
  *   <li>성공: code는 HTTP 상태와 관계없이 항상 200 (생성 201일 때도 200), message는 null</li>
  *   <li>실패: code는 5자리 에러 코드(HTTP 상태 3자리 + 도메인 번호 2자리), message는 에러 메시지</li>
- *   <li>content는 실패 시 null이 원칙. 예외: 검증 실패(fieldErrors), 이동 중 URL 중복(conflicts)</li>
+ *   <li>content는 실패 시 null이 원칙. 예외: 검증 실패(fieldErrors)</li>
  * </ul>
  *
  * <pre>{@code
@@ -33,8 +33,12 @@ public record ApiResponse<T>(int code, String message, T content) {
 		return new ApiResponse<>(errorCode.getCode(), errorCode.getMessage(), null);
 	}
 
-	/** 실패인데 content가 필요한 경우(fieldErrors, conflicts)에만 사용한다. */
+	/** 실패인데 content가 필요한 경우(fieldErrors)에만 사용한다. */
 	public static <T> ApiResponse<T> fail(ErrorCode errorCode, T content) {
-		return new ApiResponse<>(errorCode.getCode(), errorCode.getMessage(), content);
+		return fail(errorCode, errorCode.getMessage(), content);
+	}
+
+	public static <T> ApiResponse<T> fail(ErrorCode errorCode, String message, T content) {
+		return new ApiResponse<>(errorCode.getCode(), message, content);
 	}
 }

@@ -93,6 +93,7 @@ com.linkproject
 ├── ai          김채운   (50~59)
 ├── agent       김채운·오세찬 (60~69)
 ├── todo        오세찬   (70~79)
+├── tag         김채운   (80~89)
 └── admin       강민지·우경빈 (90~99) 관리자 계정 생성·정지는 우경빈
 ```
 
@@ -122,7 +123,8 @@ public enum LinkErrorCode implements ErrorCode {
 
 ```java
 throw new BusinessException(LinkErrorCode.LINK_NOT_FOUND);
-throw new BusinessException(LinkErrorCode.DUPLICATE_LINK_URL, Map.of("conflicts", conflicts)); // content가 필요한 경우
+throw BusinessException.withMessage(AuthErrorCode.RESEND_LIMIT_EXCEEDED, "10시 30분 이후에 다시 요청해 주세요."); // 문구를 직접 넣는 경우
+throw new BusinessException(CommonErrorCode.INVALID_INPUT, new FieldErrorsContent(fieldErrors)); // 입력값 검증 실패를 직접 던지는 경우
 ```
 
 **엔티티** — created_at·updated_at이 있으면 `BaseTimeEntity`, created_at만 있으면 `BaseCreatedTimeEntity`를 상속한다.

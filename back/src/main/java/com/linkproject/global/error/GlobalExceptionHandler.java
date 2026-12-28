@@ -43,7 +43,7 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(BusinessException.class)
 	public ResponseEntity<ApiResponse<Object>> handleBusiness(BusinessException exception) {
-		return respond(exception.getErrorCode(), exception.getContent());
+		return respond(exception.getErrorCode(), exception.getMessage(), exception.getContent());
 	}
 
 	@ExceptionHandler(BindException.class)
@@ -148,9 +148,13 @@ public class GlobalExceptionHandler {
 	}
 
 	private static ResponseEntity<ApiResponse<Object>> respond(ErrorCode errorCode, Object content) {
+		return respond(errorCode, errorCode.getMessage(), content);
+	}
+
+	private static ResponseEntity<ApiResponse<Object>> respond(ErrorCode errorCode, String message, Object content) {
 		return ResponseEntity.status(errorCode.getHttpStatus())
 			.contentType(MediaType.APPLICATION_JSON)
-			.body(ApiResponse.fail(errorCode, content));
+			.body(ApiResponse.fail(errorCode, message, content));
 	}
 
 	private static FieldErrorItem toItem(MessageSourceResolvable error, String defaultField) {
