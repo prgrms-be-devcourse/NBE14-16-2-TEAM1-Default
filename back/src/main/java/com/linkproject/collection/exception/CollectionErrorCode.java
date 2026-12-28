@@ -14,7 +14,8 @@ public enum CollectionErrorCode implements ErrorCode {
 	DEFAULT_COLLECTION_NOT_DELETABLE(HttpStatus.BAD_REQUEST, 40020, "미분류 서랍은 삭제할 수 없습니다."),
 	LINK_ACTION_REQUIRED(HttpStatus.BAD_REQUEST, 40021, "서랍 안의 링크를 어떻게 처리할지 선택해야 합니다."),
 	COLLECTION_NOT_FOUND(HttpStatus.NOT_FOUND, 40420, "서랍을 찾을 수 없습니다."),
-	DUPLICATE_COLLECTION_NAME(HttpStatus.CONFLICT, 40920, "이미 같은 이름의 서랍이 있습니다.");
+	DUPLICATE_COLLECTION_NAME(HttpStatus.CONFLICT, 40920, "이미 같은 이름의 서랍이 있습니다."),
+	COLLECTION_LIMIT_EXCEEDED(HttpStatus.CONFLICT, 40921, "서랍은 100개까지 만들 수 있습니다.");
 
 	private final HttpStatus httpStatus;
 	private final int code;
