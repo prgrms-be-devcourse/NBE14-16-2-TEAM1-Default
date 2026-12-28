@@ -86,7 +86,9 @@ class RefreshTokenServiceTest {
 		assertThat(saved.getMember().getId()).isEqualTo(member.getId());
 		assertThat(saved.getExpiresAt()).isBetween(before.plusDays(7), LocalDateTime.now().plusDays(7).plusSeconds(1));
 		assertThat(saved.getRevokedAt()).isNull();
+		assertThat(saved.getFamilyId()).hasSize(36);
 		assertThat(saved.getCreatedAt()).isNotNull();
+		assertThat(saved.getUpdatedAt()).isNotNull();
 	}
 
 	@Test
@@ -112,6 +114,31 @@ class RefreshTokenServiceTest {
 		Member refreshed = memberRepository.findById(member.getId()).orElseThrow();
 		assertThat(refreshed.getLastAccessAt()).isNotNull();
 		assertThat(refreshed.getLastLoginAt()).isNull();
+	}
+
+	@Test
+	void 재발급을_이어_가도_family_id가_같고_기기마다_다르다() {
+		String phone = refreshTokenService.issue(member);
+		String laptop = refreshTokenService.issue(member);
+
+		String second = authService.refresh(phone).refreshToken();
+		String third = authService.refresh(second).refreshToken();
+
+		String familyId = find(phone).getFamilyId();
+		assertThat(find(second).getFamilyId()).isEqualTo(familyId);
+		assertThat(find(third).getFamilyId()).isEqualTo(familyId);
+		assertThat(find(laptop).getFamilyId()).isNotEqualTo(familyId);
+	}
+
+	@Test
+	void 토큰을_폐기하면_수정_시각도_바뀐다() {
+		String old = refreshTokenService.issue(member);
+		LocalDateTime issuedAt = find(old).getUpdatedAt();
+
+		authService.refresh(old);
+
+		RefreshToken revoked = find(old);
+		assertThat(revoked.getUpdatedAt()).isAfter(issuedAt).isEqualTo(revoked.getRevokedAt());
 	}
 
 	@Test
