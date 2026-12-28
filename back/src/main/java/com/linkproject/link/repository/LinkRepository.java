@@ -14,7 +14,7 @@ import com.linkproject.link.entity.Link;
 public interface LinkRepository extends JpaRepository<Link, Long> {
 
 	/** 내 링크 하나 조회. 남의 링크나 없는 링크는 빈 값 (호출하는 쪽에서 LINK_NOT_FOUND로 바꾼다). */
-	@Query("select l from Link l where l.id = :linkId and l.member.id = :memberId")
+	@Query("select l from Link l where l.id = :linkId and l.member.id = :memberId and l.deletedAt is null")
 	Optional<Link> findByIdAndMemberId(@Param("linkId") Long linkId, @Param("memberId") Long memberId);
 
 	/**
@@ -23,12 +23,12 @@ public interface LinkRepository extends JpaRepository<Link, Long> {
 	 */
 	@Query(value = """
 		select l from Link l join fetch l.collection
-		where l.collection.id = :collectionId
+		where l.collection.id = :collectionId and l.deletedAt is null
 		and (:read is null or (:read = true and l.readAt is not null) or (:read = false and l.readAt is null))
 		""",
 		countQuery = """
 		select count(l) from Link l
-		where l.collection.id = :collectionId
+		where l.collection.id = :collectionId and l.deletedAt is null
 		and (:read is null or (:read = true and l.readAt is not null) or (:read = false and l.readAt is null))
 		""")
 	Page<Link> findPageByCollectionId(@Param("collectionId") Long collectionId, @Param("read") Boolean read,

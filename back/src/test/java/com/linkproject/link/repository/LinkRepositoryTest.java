@@ -12,7 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.global.support.RepositoryTest;
-import com.linkproject.link.entity.EnrichStatus;
+import com.linkproject.link.entity.PreviewStatus;
 import com.linkproject.link.entity.Link;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.repository.MemberRepository;
@@ -53,7 +53,7 @@ class LinkRepositoryTest {
 		assertThat(saved.getId()).isNotNull();
 		assertThat(saved.getMemberId()).isEqualTo(member.getId());
 		assertThat(saved.getCollectionId()).isEqualTo(collection.getId());
-		assertThat(saved.getEnrichStatus()).isEqualTo(EnrichStatus.PENDING);
+		assertThat(saved.getPreviewStatus()).isEqualTo(PreviewStatus.PENDING);
 		assertThat(saved.isRead()).isFalse();
 		assertThat(saved.isFavorite()).isFalse();
 		assertThat(saved.getCreatedAt()).isNotNull();
@@ -65,7 +65,7 @@ class LinkRepositoryTest {
 		Link saved = linkRepository.saveAndFlush(link(collection, "https://spring.io/blog", "Spring Blog"));
 
 		Object status = entityManager
-			.createNativeQuery("select enrich_status from link where id = :id")
+			.createNativeQuery("select preview_status from link where id = :id")
 			.setParameter("id", saved.getId())
 			.getSingleResult();
 
@@ -77,6 +77,7 @@ class LinkRepositoryTest {
 		Link saved = linkRepository.saveAndFlush(link(collection, "https://spring.io/blog", "  "));
 
 		assertThat(saved.getTitle()).isEqualTo("https://spring.io/blog");
+		assertThat(saved.isAutoTitle()).isTrue();
 	}
 
 	@Test
@@ -136,10 +137,10 @@ class LinkRepositoryTest {
 	/** Link.create는 회원·서랍이 맞는지 먼저 검사하므로, DB의 외래 키 제약은 SQL로 직접 넣어 확인한다. */
 	private void insertLinkRow(Long memberId, Long collectionId) {
 		entityManager.createNativeQuery("""
-				insert into link (member_id, collection_id, url, title, enrich_status,
-					is_favorite, created_at, updated_at)
-				values (:memberId, :collectionId, 'https://spring.io/blog', 'Spring Blog', 'PENDING',
-					false, :now, :now)
+				insert into link (member_id, collection_id, url, title, auto_title, preview_status,
+					unread_since, unread_notify_count, is_favorite, created_at, updated_at)
+				values (:memberId, :collectionId, 'https://spring.io/blog', 'Spring Blog', false, 'PENDING',
+					current_date, 0, false, :now, :now)
 				""")
 			.setParameter("memberId", memberId)
 			.setParameter("collectionId", collectionId)

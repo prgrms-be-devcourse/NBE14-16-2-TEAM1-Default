@@ -15,6 +15,7 @@ import com.linkproject.global.security.AuthMember;
 import com.linkproject.global.security.LoginMember;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkDetailResponse;
+import com.linkproject.link.dto.LinkSummary;
 import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.service.LinkService;
 
@@ -37,9 +38,9 @@ public class LinkController {
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "추가 성공",
 		useReturnTypeSchema = true)
 	@PostMapping
-	public ResponseEntity<ApiResponse<LinkDetailResponse>> create(@LoginMember AuthMember member,
+	public ResponseEntity<ApiResponse<LinkSummary>> create(@LoginMember AuthMember member,
 		@Valid @RequestBody LinkCreateRequest request) {
-		LinkDetailResponse response = linkService.create(member.memberId(), request);
+		LinkSummary response = linkService.create(member.memberId(), request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
 	}
 

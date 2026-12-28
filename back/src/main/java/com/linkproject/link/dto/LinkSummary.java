@@ -2,45 +2,45 @@ package com.linkproject.link.dto;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
-import com.linkproject.link.entity.EnrichStatus;
 import com.linkproject.link.entity.Link;
+import com.linkproject.link.entity.PreviewStatus;
 
-/**
- * 링크 목록 항목 (API 명세 2-2 LinkSummary). 서랍 링크 목록·즐겨찾기·검색 목록이 함께 쓴다.
- *
- * @param overdue 마감일이 오늘보다 이전이면 true (LINK-13). 마감일이 없거나 오늘이면 false
- */
+/** 링크 객체 (API 명세 7장). 링크 추가와 모든 목록이 함께 쓴다. */
 public record LinkSummary(
 	Long linkId,
+	Long collectionId,
+	String collectionName,
 	String url,
 	String title,
 	String memo,
-	EnrichStatus enrichStatus,
-	Long collectionId,
-	String collectionName,
+	String description,
+	String thumbnailUrl,
+	PreviewStatus previewStatus,
+	List<LinkTagResponse> tags,
 	boolean read,
 	boolean favorite,
-	LocalDate dueDate,
-	boolean overdue,
+	LocalDate remindDate,
 	LocalDateTime createdAt,
 	LocalDateTime updatedAt
 ) {
 
-	public static LinkSummary from(Link link, LocalDate today) {
-		LocalDate dueDate = link.getDueDate();
+	public static LinkSummary from(Link link) {
 		return new LinkSummary(
 			link.getId(),
+			link.getCollectionId(),
+			link.getCollection().getName(),
 			link.getUrl(),
 			link.getTitle(),
 			link.getMemo(),
-			link.getEnrichStatus(),
-			link.getCollectionId(),
-			link.getCollection().getName(),
+			link.getDescription(),
+			link.getThumbnailUrl(),
+			link.getPreviewStatus(),
+			List.of(),
 			link.isRead(),
 			link.isFavorite(),
-			dueDate,
-			dueDate != null && dueDate.isBefore(today),
+			link.getRemindDate(),
 			link.getCreatedAt(),
 			link.getUpdatedAt()
 		);

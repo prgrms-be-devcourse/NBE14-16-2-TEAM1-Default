@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
  *
  * <p>입력 규칙은 링크 추가와 같다 (D-05). 서랍 이동은 별도 API(LINK-06)로 한다.
  *
- * @param url 보냈다면 빈 값일 수 없다. 바뀌면 같은 서랍 안 중복을 다시 검사한다
+ * @param url 보냈다면 빈 값일 수 없다. 바뀌면 페이지 제목을 다시 가져온다
  * @param title 빈 값으로 보내면 URL이 제목이 된다
  * @param memo 빈 값으로 보내면 메모를 지운다
  */
