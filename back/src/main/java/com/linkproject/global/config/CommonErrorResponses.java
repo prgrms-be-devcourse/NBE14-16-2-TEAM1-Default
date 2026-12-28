@@ -31,6 +31,7 @@ final class CommonErrorResponses {
 	private static final String INVALID_INPUT = "InvalidInput";
 	private static final String UNAUTHORIZED = "Unauthorized";
 	private static final String MEMBER_BLOCKED = "MemberBlocked";
+	private static final String ADMIN_ONLY = "AdminOnly";
 
 	private CommonErrorResponses() {
 	}
@@ -42,22 +43,28 @@ final class CommonErrorResponses {
 		components
 			.addResponses(INVALID_INPUT, response("입력값 오류", CommonErrorCode.INVALID_INPUT, fieldErrors))
 			.addResponses(UNAUTHORIZED, response("토큰이 없거나 만료·위조됨", CommonErrorCode.UNAUTHORIZED, null))
-			.addResponses(MEMBER_BLOCKED, response("탈퇴 유예 중이거나 정지된 회원", AuthErrorCode.WITHDRAWAL_PENDING, null));
+			.addResponses(MEMBER_BLOCKED, response("탈퇴 유예 중이거나 정지된 회원", AuthErrorCode.WITHDRAWAL_PENDING, null))
+			.addResponses(ADMIN_ONLY,
+				response("관리자가 아니거나, 탈퇴 유예 중이거나 정지된 회원", AuthErrorCode.WITHDRAWAL_PENDING, null));
 
 		Content unauthorized = components.getResponses().get(UNAUTHORIZED).getContent();
 		addExample(unauthorized, CommonErrorCode.TOKEN_EXPIRED, null);
 		addExample(unauthorized, CommonErrorCode.INVALID_TOKEN, null);
 		addExample(components.getResponses().get(MEMBER_BLOCKED).getContent(), AuthErrorCode.USER_SUSPENDED, null);
+
+		Content adminOnly = components.getResponses().get(ADMIN_ONLY).getContent();
+		addExample(adminOnly, AuthErrorCode.USER_SUSPENDED, null);
+		addExample(adminOnly, CommonErrorCode.FORBIDDEN, null);
 	}
 
-	/** 요청 본문이 있으면 400, 토큰이 필요하면 401·403을 붙인다. */
-	static void addTo(Operation operation, boolean tokenRequired, Components components) {
+	/** 요청 본문이 있으면 400, 토큰이 필요하면 401·403을 붙인다. 관리자 API의 403에는 40300도 넣는다. */
+	static void addTo(Operation operation, boolean tokenRequired, boolean adminOnly, Components components) {
 		if (operation.getRequestBody() != null) {
 			add(operation, "400", INVALID_INPUT, components);
 		}
 		if (tokenRequired) {
 			add(operation, "401", UNAUTHORIZED, components);
-			add(operation, "403", MEMBER_BLOCKED, components);
+			add(operation, "403", adminOnly ? ADMIN_ONLY : MEMBER_BLOCKED, components);
 		}
 	}
 

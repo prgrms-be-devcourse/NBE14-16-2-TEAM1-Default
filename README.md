@@ -59,6 +59,7 @@ cd back
 
 - 프로필: 지정하지 않으면 `local`(H2 메모리 DB). 공통 설정은 `application.yml`, 환경별 설정은 `application-{프로필}.yml`
 - JWT 서명 키: 환경변수 `JWT_SECRET`(32바이트 이상). `local`에서는 비워 두면 서버를 켤 때마다 임의의 키를 만들므로 설정하지 않아도 된다. 다른 프로필에서 비어 있으면 서버가 켜지지 않는다
+- 관리자 계정: 환경변수 `ADMIN_EMAIL`, `ADMIN_PASSWORD`를 넣으면 서버를 켤 때 관리자 1명을 만든다. 규칙은 회원가입과 같고, 관리자가 이미 있으면 아무것도 하지 않는다. 규칙에 맞지 않거나 그 이메일로 가입한 회원이 있으면 서버가 종료된다. 둘 다 비우면 만들지 않으므로 로컬에서는 설정하지 않아도 된다. **비밀번호는 저장소에 올리지 않는다**
 - 토큰 비밀키: 환경변수 `TOKEN_SECRET`(32바이트 이상). Refresh Token을 해시하고, 수신 거부 링크 같은 서명 토큰을 만들 때 쓴다. 값을 바꾸면 모든 회원이 다시 로그인해야 하고 이전 수신 거부 링크도 쓸 수 없다. 비워 뒀을 때의 동작은 `JWT_SECRET`과 같고, 두 값은 서로 다르게 정한다
 - 시간대: KST(Asia/Seoul)
 - Swagger UI: http://localhost:8080/swagger-ui.html
@@ -94,7 +95,7 @@ com.linkproject
 ├── briefing    오세찬   (40~49)
 ├── ai          김채운   링크 자동 보강 (페이지 가져오기, 제목 채우기)
 ├── tag         김채운   (80~89)
-└── admin       강민지·우경빈 (90~99) 관리자 계정 생성·정지는 우경빈
+└── admin       김채운·우경빈 (90~99) 관리자 계정 생성·정지는 우경빈
 ```
 
 ## 공통 코드 사용법
@@ -187,7 +188,8 @@ API를 만들 때 자물쇠와 아래 응답은 자동으로 붙으므로 Contro
 | 자동으로 붙는 응답 | 대상 |
 |---|---|
 | 400 (40000) | 요청 본문이 있는 API |
-| 401 (40100·40101·40102), 403 (40315) | `PUBLIC_PATHS`에 없는 API |
+| 401 (40100·40101·40102), 403 (40315·40316) | `PUBLIC_PATHS`에 없는 API |
+| 403 (40300) | `/api/admin/**` |
 
 직접 적는 것은 `@Tag`, `@Operation(summary)`, 도메인 에러(404·409 등)의 예시다. `@Tag` 이름은 Auth, Member, Collection, Link, Reminder, Todo, Agent, Briefing, Admin 중에서 쓴다. (`SpringDocConfig`)
 
@@ -256,7 +258,8 @@ mockMvc.perform(get("/api/links/{linkId}", linkId).with(testMembers.loginAs(othe
 ```
 
 - `@LoginMember`를 쓰지 않는 테스트는 클래스에 `@WithMockUser`만 붙여도 된다.
-- ADMIN 회원과 정지 회원은 아직 만들 수 없고 #50, #51에서 추가한다.
+- 관리자 API는 `testMembers.createAdmin()`으로 만든 회원으로 로그인해서 테스트한다.
+- 정지 회원은 아직 만들 수 없고 #51에서 추가한다.
 
 ## 브랜치·협업 규칙
 

@@ -18,6 +18,7 @@ import com.linkproject.auth.jwt.JwtAuthenticationFilter;
 import com.linkproject.auth.jwt.JwtTokenProvider;
 import com.linkproject.global.error.CommonErrorCode;
 import com.linkproject.global.error.ErrorResponseWriter;
+import com.linkproject.member.entity.Role;
 import com.linkproject.member.service.MemberService;
 
 import jakarta.servlet.DispatcherType;
@@ -28,6 +29,7 @@ import jakarta.servlet.DispatcherType;
  * <ul>
  *   <li>토큰(JWT)으로 인증하는 API 서버라서 세션·CSRF·폼 로그인·HTTP Basic을 쓰지 않는다.</li>
  *   <li>공개 경로 외에는 모두 Access Token이 필요하다. 토큰은 {@link JwtAuthenticationFilter}가 검증한다.</li>
+ *   <li>관리자 경로는 ADMIN만 쓸 수 있다. 역할은 토큰이 아니라 DB의 값으로 확인한다.</li>
  * </ul>
  */
 @Configuration
@@ -47,6 +49,9 @@ public class SecurityConfig {
 		"/v3/api-docs/**",
 		"/h2-console/**");
 
+	/** 관리자(ADMIN)만 쓰는 경로. Swagger의 40300 예시도 이 값을 따른다. */
+	static final String ADMIN_PATH = "/api/admin/**";
+
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtTokenProvider jwtTokenProvider,
 		MemberService memberService, JwtAuthenticationEntryPoint authenticationEntryPoint,
@@ -62,6 +67,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(PUBLIC_PATHS.toArray(String[]::new)).permitAll()
+						.requestMatchers(ADMIN_PATH).hasRole(Role.ADMIN.name())
 						.anyRequest().authenticated())
 				.exceptionHandling(exceptions -> exceptions
 						.authenticationEntryPoint(authenticationEntryPoint)

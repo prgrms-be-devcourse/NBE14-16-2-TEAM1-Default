@@ -36,10 +36,22 @@ public class TestMembers {
 
 	@Transactional
 	public Member create(String nickname) {
-		String email = "test-member-" + SEQUENCE.incrementAndGet() + "@test.com";
-		Member member = memberRepository.save(Member.create(email, DUMMY_PASSWORD, nickname));
-		collectionService.createDefaultCollection(member);
-		return member;
+		return save(Member.create(nextEmail(), DUMMY_PASSWORD, nickname));
+	}
+
+	@Transactional
+	public Member createAdmin() {
+		return save(Member.createAdmin(nextEmail(), DUMMY_PASSWORD, "관리자"));
+	}
+
+	private Member save(Member member) {
+		Member saved = memberRepository.save(member);
+		collectionService.createDefaultCollection(saved);
+		return saved;
+	}
+
+	private static String nextEmail() {
+		return "test-member-" + SEQUENCE.incrementAndGet() + "@test.com";
 	}
 
 	public RequestPostProcessor loginAs(Member member) {

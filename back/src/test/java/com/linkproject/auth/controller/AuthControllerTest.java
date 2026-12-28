@@ -70,6 +70,13 @@ class AuthControllerTest {
 	}
 
 	@Test
+	void 이메일_앞뒤_공백은_지우고_가입한다() throws Exception {
+		signup(" user@example.com ", "Password1!", "링크왕").andExpect(status().isCreated());
+
+		login("user@example.com", "Password1!").andExpect(status().isOk());
+	}
+
+	@Test
 	void 이미_가입된_이메일이면_409_DUPLICATE_EMAIL이다() throws Exception {
 		signup("user@example.com", "Password1!", "링크왕");
 

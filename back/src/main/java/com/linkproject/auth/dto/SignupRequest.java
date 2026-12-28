@@ -14,6 +14,8 @@ import jakarta.validation.constraints.Size;
  *
  * <p>비밀번호·닉네임은 정규식이 빈 문자열도 거부하므로 {@code @NotBlank} 대신 {@code @NotNull}을 써서
  * 같은 필드의 오류가 fieldErrors에 두 번 나오지 않게 한다.
+ *
+ * <p>이메일은 앞뒤 공백을 지운 다음 검사한다 (API 명세 1-7).
  */
 public record SignupRequest(
 	@Schema(description = "이메일 (최대 100자)", example = "user@example.com")
@@ -42,4 +44,8 @@ public record SignupRequest(
 
 	/** 2~10자, 한글(완성형)·영문·숫자만. 닉네임은 중복을 허용한다. */
 	public static final String NICKNAME_PATTERN = "^[가-힣A-Za-z0-9]{2,10}$";
+
+	public SignupRequest {
+		email = email == null ? null : email.strip();
+	}
 }

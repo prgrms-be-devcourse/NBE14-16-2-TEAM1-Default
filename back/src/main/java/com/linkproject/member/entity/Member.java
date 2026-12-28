@@ -24,7 +24,7 @@ import lombok.NoArgsConstructor;
 /**
  * 회원. 컬럼과 제약은 ERD member를 따른다.
  *
- * <p>객체는 {@link #create}로만 만든다. 역할(USER)과 상태(ACTIVE) 기본값을 한곳에서 정한다.
+ * <p>객체는 {@link #create}와 {@link #createAdmin}으로만 만든다. 역할과 상태(ACTIVE) 기본값을 한곳에서 정한다.
  *
  * <p>수정할 때는 바뀐 컬럼만 UPDATE한다 ({@code @DynamicUpdate}). 토큰을 재발급하며 마지막 접속 시각을 저장할 때,
  * 동시에 바뀐 상태(정지)·비밀번호·닉네임을 이전 값으로 덮어쓰지 않는다.
@@ -97,6 +97,11 @@ public class Member extends BaseTimeEntity {
 	/** 일반 회원 가입. 비밀번호는 반드시 PasswordEncoder로 해시한 값을 넘긴다. */
 	public static Member create(String email, String encodedPassword, String nickname) {
 		return new Member(email, encodedPassword, nickname, Role.USER);
+	}
+
+	/** 관리자 계정. 서버를 켤 때 한 번만 만든다. 비밀번호는 {@link #create}와 같이 해시한 값을 넘긴다. */
+	public static Member createAdmin(String email, String encodedPassword, String nickname) {
+		return new Member(email, encodedPassword, nickname, Role.ADMIN);
 	}
 
 	/** 로그인하면 호출한다. 로그인도 접속이므로 마지막 접속 시각도 함께 바꾼다. */

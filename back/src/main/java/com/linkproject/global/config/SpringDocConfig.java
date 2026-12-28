@@ -31,6 +31,9 @@ public class SpringDocConfig {
 		.map(PathPatternParser.defaultInstance::parse)
 		.toList();
 
+	private static final PathPattern ADMIN_PATH_PATTERN =
+		PathPatternParser.defaultInstance.parse(SecurityConfig.ADMIN_PATH);
+
 	/** 화면에 나오는 순서. Controller의 {@code @Tag(name = ...)}은 이 이름을 그대로 쓴다. */
 	private static final List<Tag> TAGS = List.of(
 		tag("Auth", "회원가입·로그인·토큰 재발급·로그아웃"),
@@ -78,11 +81,12 @@ public class SpringDocConfig {
 			CommonErrorResponses.register(openApi.getComponents());
 			openApi.getPaths().forEach((path, pathItem) -> {
 				boolean tokenRequired = !isPublic(path);
+				boolean adminOnly = ADMIN_PATH_PATTERN.matches(PathContainer.parsePath(path));
 				pathItem.readOperations().forEach(operation -> {
 					if (tokenRequired) {
 						operation.setSecurity(List.of(new SecurityRequirement().addList(BEARER_AUTH)));
 					}
-					CommonErrorResponses.addTo(operation, tokenRequired, openApi.getComponents());
+					CommonErrorResponses.addTo(operation, tokenRequired, adminOnly, openApi.getComponents());
 				});
 			});
 		};
