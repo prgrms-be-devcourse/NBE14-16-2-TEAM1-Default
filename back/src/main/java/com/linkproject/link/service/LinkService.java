@@ -85,17 +85,16 @@ public class LinkService {
 	@Transactional
 	public LinkDetailResponse update(Long memberId, Long linkId, LinkUpdateRequest request) {
 		Link link = findMyLink(memberId, linkId);
-		if (request.url() != null && changeUrl(link, request.url())) {
-			eventPublisher.publishEvent(new LinkEnrichRequestedEvent(link.getId()));
-		}
+		// 제목을 먼저 바꿔야, 지금 제목을 새 URL과 함께 보내도 자동 제목이 유지된다
 		if (request.title() != null) {
 			link.changeTitle(request.title());
+		}
+		if (request.url() != null && changeUrl(link, request.url())) {
+			eventPublisher.publishEvent(new LinkEnrichRequestedEvent(link.getId()));
 		}
 		if (request.memo() != null) {
 			link.changeMemo(request.memo());
 		}
-		// 수정 시각(updatedAt)은 DB에 반영할 때 채워지므로, 응답을 만들기 전에 반영한다
-		linkRepository.flush();
 		return LinkDetailResponse.from(link);
 	}
 
