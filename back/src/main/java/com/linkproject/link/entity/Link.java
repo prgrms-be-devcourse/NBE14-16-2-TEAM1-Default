@@ -176,6 +176,11 @@ public class Link extends BaseTimeEntity {
 		return collection.getId();
 	}
 
+	/** 휴지통으로 옮긴다 (LINK-05). 읽음·즐겨찾기·메모·리마인드 날짜·서랍은 그대로 둔다. */
+	public void moveToTrash(LocalDateTime now) {
+		this.deletedAt = now;
+	}
+
 	/** API 응답의 read 값. 별도 컬럼 없이 readAt이 있는지로 계산한다. */
 	public boolean isRead() {
 		return readAt != null;

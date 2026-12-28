@@ -1,5 +1,6 @@
 package com.linkproject.link.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -10,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.linkproject.collection.entity.Collection;
@@ -97,6 +99,24 @@ public class LinkService {
 		// 수정 시각(updatedAt)은 DB에 반영할 때 채워지므로, 응답을 만들기 전에 반영한다
 		linkRepository.flush();
 		return LinkDetailResponse.from(link);
+	}
+
+	/** 링크 삭제 (LINK-05). 휴지통으로 옮긴다. 없거나 남의 링크, 이미 휴지통에 있는 링크면 40430. */
+	@Transactional
+	public void delete(Long memberId, Long linkId) {
+		moveToTrash(List.of(findMyLink(memberId, linkId)));
+	}
+
+	/**
+	 * 링크를 휴지통으로 옮긴다. 일괄 삭제(#25)·서랍 삭제(#23)도 이 메서드를 쓴다.
+	 * 휴지통으로 옮길 때 함께 하는 알림 정리(#114)도 여기에 붙인다.
+	 *
+	 * @param links 같은 트랜잭션에서 조회한 링크. 내 링크인지는 부르는 쪽에서 먼저 확인한다
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void moveToTrash(List<Link> links) {
+		LocalDateTime now = LocalDateTime.now();
+		links.forEach(link -> link.moveToTrash(now));
 	}
 
 	/** 자동 보강이 읽을 링크 URL. 그사이 링크가 삭제되었으면 비어 있다. */
