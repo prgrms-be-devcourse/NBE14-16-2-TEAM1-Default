@@ -16,3 +16,6 @@ spring:
     properties:
       hibernate:
         format_sql: true
+
+cors:
+  allowed-origins: ${FRONTEND_ORIGINS:http://localhost:3000}
