@@ -148,6 +148,42 @@ class AuthControllerTest {
 	}
 
 	@Test
+	void 로그아웃하면_쿠키를_만료시키고_그_토큰으로_재발급할_수_없다() throws Exception {
+		signup("user@example.com", "Password1!", "링크왕");
+		Cookie phone = login("user@example.com", "Password1!").andReturn().getResponse().getCookie("refreshToken");
+		Cookie laptop = login("user@example.com", "Password1!").andReturn().getResponse().getCookie("refreshToken");
+
+		// Access Token이 만료된 뒤에도 로그아웃할 수 있다
+		mockMvc.perform(post("/api/auth/logout").cookie(phone).header("Authorization", "Bearer expired"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content").value(Matchers.nullValue()))
+			.andExpect(cookie().value("refreshToken", ""))
+			.andExpect(cookie().maxAge("refreshToken", 0))
+			.andExpect(cookie().path("refreshToken", "/api/auth"));
+
+		mockMvc.perform(post("/api/auth/refresh").cookie(phone))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.code").value(40116));
+		mockMvc.perform(post("/api/auth/refresh").cookie(laptop)).andExpect(status().isOk());
+	}
+
+	@Test
+	void 쿠키_없이_로그아웃해도_200이다() throws Exception {
+		mockMvc.perform(post("/api/auth/logout"))
+			.andExpect(status().isOk())
+			.andExpect(cookie().maxAge("refreshToken", 0));
+	}
+
+	@Test
+	void Swagger의_로그아웃에는_자물쇠와_401이_없다() throws Exception {
+		mockMvc.perform(get("/v3/api-docs"))
+			.andExpect(jsonPath("$.paths['/api/auth/logout'].post.responses['200']").exists())
+			.andExpect(jsonPath("$.paths['/api/auth/logout'].post.responses['401']").doesNotExist())
+			.andExpect(jsonPath("$.paths['/api/auth/logout'].post.security").doesNotExist());
+	}
+
+	@Test
 	void 비밀번호가_틀리면_401_INVALID_CREDENTIALS다() throws Exception {
 		signup("user@example.com", "Password1!", "링크왕");
 

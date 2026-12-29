@@ -85,6 +85,22 @@ public class RefreshTokenService {
 		return refreshTokenRepository.deleteAllByMemberId(memberId);
 	}
 
+	/**
+	 * 토큰과 묶음(family_id)이 같은 토큰을 모두 지운다. 그 기기에서만 로그아웃된다.
+	 *
+	 * <p>이미 폐기되거나 만료된 토큰이어도 그 묶음만 지우고 탈취로 보지 않는다. 등록되지 않은 토큰이면 아무것도 하지 않는다.
+	 * 회원 행을 먼저 잠그므로, 같은 기기의 재발급과 겹쳐도 새 토큰이 남지 않는다.
+	 */
+	@Transactional
+	public void deleteFamily(String token) {
+		Optional.ofNullable(token)
+			.flatMap(value -> refreshTokenRepository.findByTokenHash(tokenHasher.hash(value)))
+			.ifPresent(found -> {
+				refreshTokenRepository.findMemberForUpdate(found.getMember().getId());
+				refreshTokenRepository.deleteAllByFamilyId(found.getFamilyId());
+			});
+	}
+
 	/** 만료된 토큰을 지우고 지운 개수를 돌려준다. */
 	@Transactional
 	public int deleteExpired() {

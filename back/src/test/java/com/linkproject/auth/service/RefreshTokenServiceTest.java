@@ -229,6 +229,79 @@ class RefreshTokenServiceTest {
 	}
 
 	@Test
+	void 로그아웃하면_그_기기의_토큰만_모두_지운다() {
+		String phone = refreshTokenService.issue(member);
+		String current = authService.refresh(phone).refreshToken();
+		String laptop = refreshTokenService.issue(member);
+
+		authService.logout(current);
+
+		assertThat(refreshTokenRepository.findAll()).extracting(RefreshToken::getTokenHash)
+			.containsExactly(tokenHasher.hash(laptop));
+		// 지운 토큰이 다시 와도 재사용으로 보지 않아 다른 기기의 로그인이 유지된다
+		assertRefreshFails(phone, AuthErrorCode.INVALID_REFRESH_TOKEN);
+		assertRefreshFails(current, AuthErrorCode.INVALID_REFRESH_TOKEN);
+		assertThatCode(() -> authService.refresh(laptop)).doesNotThrowAnyException();
+	}
+
+	@Test
+	void 폐기된_토큰으로_로그아웃해도_탈취로_보지_않고_그_기기만_로그아웃한다() {
+		String used = refreshTokenService.issue(member);
+		String current = authService.refresh(used).refreshToken();
+		String laptop = refreshTokenService.issue(member);
+
+		authService.logout(used);
+
+		assertRefreshFails(current, AuthErrorCode.INVALID_REFRESH_TOKEN);
+		assertThatCode(() -> authService.refresh(laptop)).doesNotThrowAnyException();
+	}
+
+	@Test
+	void 만료된_토큰으로도_로그아웃하고_지울_토큰이_없어도_성공한다() {
+		String laptop = refreshTokenService.issue(member);
+		saveExpired("expired");
+
+		for (String token : new String[] {"expired", "expired", "unknown", "", null}) {
+			assertThatCode(() -> authService.logout(token)).doesNotThrowAnyException();
+		}
+
+		assertThat(refreshTokenRepository.findAll()).extracting(RefreshToken::getTokenHash)
+			.containsExactly(tokenHasher.hash(laptop));
+	}
+
+	@Test
+	void 정지된_회원도_로그아웃할_수_있다() {
+		String token = refreshTokenService.issue(member);
+		changeStatus(MemberStatus.SUSPENDED);
+
+		authService.logout(token);
+
+		assertThat(refreshTokenRepository.count()).isZero();
+	}
+
+	@Test
+	void 재발급_중에_로그아웃하면_방금_만든_토큰까지_지운다() throws Exception {
+		String token = refreshTokenService.issue(member);
+
+		runWhile(() -> authService.refresh(token), () -> {
+			authService.logout(token);
+			return null;
+		});
+
+		assertThat(refreshTokenRepository.count()).isZero();
+	}
+
+	@Test
+	void 로그아웃_중에_재발급하면_재사용이_아니라_INVALID_REFRESH_TOKEN이다() throws Exception {
+		String token = refreshTokenService.issue(member);
+
+		ErrorCode result = refreshWhile(() -> authService.logout(token), token);
+
+		assertThat(result).isEqualTo(AuthErrorCode.INVALID_REFRESH_TOKEN);
+		assertThat(refreshTokenRepository.count()).isZero();
+	}
+
+	@Test
 	void 같은_토큰으로_동시에_요청하면_하나만_성공하고_나머지는_재사용이다() throws Exception {
 		String token = refreshTokenService.issue(member);
 		CyclicBarrier barrier = new CyclicBarrier(2);
@@ -281,12 +354,17 @@ class RefreshTokenServiceTest {
 
 	/** action을 실행하고 커밋하기 전에 다른 스레드에서 재발급을 요청한다. 재발급의 에러 코드를 돌려준다 (성공이면 null). */
 	private ErrorCode refreshWhile(Runnable action, String token) throws Exception {
+		return runWhile(action, () -> refreshAndGetError(token));
+	}
+
+	/** action을 실행하고 커밋하기 전에 다른 스레드에서 other를 실행한다. */
+	private <T> T runWhile(Runnable action, Callable<T> other) throws Exception {
 		try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
-			Future<ErrorCode> result = transactionTemplate.execute(status -> {
+			Future<T> result = transactionTemplate.execute(status -> {
 				action.run();
 				entityManager.flush();
-				Future<ErrorCode> future = executor.submit(() -> refreshAndGetError(token));
-				sleep(); // 재발급이 커밋을 기다리는 지점까지 가게 한다
+				Future<T> future = executor.submit(other);
+				sleep(); // 다른 요청이 커밋을 기다리는 지점까지 가게 한다
 				return future;
 			});
 			return result.get();

@@ -14,7 +14,7 @@ import com.linkproject.member.entity.Member;
 import com.linkproject.member.service.MemberService;
 
 /**
- * 인증 서비스: 로그인, 토큰 재발급.
+ * 인증 서비스: 로그인, 토큰 재발급, 로그아웃.
  */
 @Service
 @Transactional(readOnly = true)
@@ -76,6 +76,15 @@ public class AuthService {
 		Member member = rotated.member();
 		member.recordAccess(LocalDateTime.now());
 		return issueTokens(member, rotated.token());
+	}
+
+	/**
+	 * 로그아웃 (AUTH-04). 현재 기기의 Refresh Token만 지우고 다른 기기의 로그인은 유지한다. 지울 토큰이 없어도 성공이다.
+	 * 이미 발급한 Access Token은 만료될 때까지(최대 30분) 쓸 수 있다.
+	 */
+	@Transactional
+	public void logout(String refreshToken) {
+		refreshTokenService.deleteFamily(refreshToken);
 	}
 
 	private IssuedTokens issueTokens(Member member, String refreshToken) {
