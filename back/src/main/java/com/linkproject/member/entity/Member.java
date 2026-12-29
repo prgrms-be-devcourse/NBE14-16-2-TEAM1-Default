@@ -104,6 +104,15 @@ public class Member extends BaseTimeEntity {
 		return new Member(email, encodedPassword, nickname, Role.ADMIN);
 	}
 
+	public void changeNickname(String nickname) {
+		this.nickname = nickname;
+	}
+
+	/** 비밀번호는 {@link #create}와 같이 해시한 값을 넘긴다. */
+	public void changePassword(String encodedPassword) {
+		this.password = encodedPassword;
+	}
+
 	/** 로그인하면 호출한다. 로그인도 접속이므로 마지막 접속 시각도 함께 바꾼다. */
 	public void recordLogin(LocalDateTime now) {
 		this.lastLoginAt = now;
@@ -113,6 +122,11 @@ public class Member extends BaseTimeEntity {
 	/** 토큰을 재발급하면 호출한다. 마지막 로그인 시각은 바꾸지 않는다. */
 	public void recordAccess(LocalDateTime now) {
 		this.lastAccessAt = now;
+	}
+
+	/** 소셜 로그인 회원인지. social_account 테이블이 생기면(#103) 그 행이 있는지로 바꾼다. */
+	public boolean isSocial() {
+		return password == null;
 	}
 
 	/** 정지됐는지. 탈퇴 여부는 {@link #isWithdrawn()}으로 따로 확인한다. */
