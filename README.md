@@ -139,7 +139,7 @@ public ResponseEntity<ApiResponse<LinkDetail>> detail(@LoginMember AuthMember me
 }
 ```
 
-- 가입·로그인·토큰 재발급·Swagger·H2 콘솔 외의 모든 API는 토큰이 필요하다. 토큰 없이 부르면 Controller에 오기 전에 401로 막히므로 `member`가 null인지 확인하지 않아도 된다. 새 공개 API는 `SecurityConfig`의 `PUBLIC_PATHS`에 추가한다.
+- 가입·로그인·토큰 재발급·로그아웃·Swagger·H2 콘솔 외의 모든 API는 토큰이 필요하다. 토큰 없이 부르면 Controller에 오기 전에 401로 막히므로 `member`가 null인지 확인하지 않아도 된다. 새 공개 API는 `SecurityConfig`의 `PUBLIC_PATHS`에 추가한다.
 - 토큰은 로그인해서 받고, 이후 요청의 `Authorization` 헤더에 넣는다. 30분 동안 쓸 수 있고, 로컬 서버를 다시 켜면 가입부터 다시 해야 한다 (H2 메모리 DB).
 
 ```http
@@ -172,6 +172,7 @@ Authorization: Bearer eyJ...
 
 - Refresh Token은 한 번만 쓸 수 있다. 같은 토큰으로 동시에 두 번 부르면 탈취로 보고 로그아웃시키므로, 프론트는 **재발급 요청을 하나만 보내고** 나머지 요청은 그 결과를 기다리게 한다. 여러 탭을 여는 경우도 같다.
 - 로그인은 기기(브라우저)마다 따로 유지된다.
+- 로그아웃(`POST /api/auth/logout`)은 현재 기기에서만 된다. 쿠키가 없거나 이미 로그아웃했어도 200이다. Access Token은 만료될 때까지(최대 30분) 쓸 수 있으므로 프론트에서 버린다.
 - 회원의 모든 기기를 로그아웃시킬 때는 `RefreshTokenService.deleteAll(memberId)`를 쓴다.
 - 로그인 회원이 필요한 API를 테스트하는 방법은 [테스트 작성법](#테스트-작성법)을 본다.
 - 비밀번호는 `PasswordEncoder`(BCrypt) 빈으로 해시한다.

@@ -104,6 +104,21 @@ public class AuthController {
 		return tokenResponse(authService.refresh(refreshToken));
 	}
 
+	@Operation(summary = "로그아웃 (AUTH-04)",
+		description = "현재 기기에서만 로그아웃한다. 쿠키의 Refresh Token을 지우고 쿠키를 만료시킨다. 쿠키가 없거나 이미 로그아웃했어도 성공이다. "
+			+ "Access Token은 만료될 때까지(최대 30분) 쓸 수 있으므로 프론트에서 버린다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "로그아웃 성공",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":200,\"message\":null,\"content\":null}")))
+	@PostMapping("/logout")
+	public ResponseEntity<ApiResponse<Void>> logout(
+		@Parameter(hidden = true) @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken) {
+		authService.logout(refreshToken);
+		return ResponseEntity.ok()
+			.header(HttpHeaders.SET_COOKIE, RefreshTokenCookie.expire().toString())
+			.body(ApiResponse.ok());
+	}
+
 	private static ResponseEntity<ApiResponse<LoginResponse>> tokenResponse(IssuedTokens tokens) {
 		return ResponseEntity.ok()
 			.header(HttpHeaders.SET_COOKIE, RefreshTokenCookie.create(tokens.refreshToken()).toString())
