@@ -209,7 +209,7 @@ public class LinkService {
 		}
 	}
 
-	private Link findMyLink(Long memberId, Long linkId) {
+	public Link findMyLink(Long memberId, Long linkId) {
 		return linkRepository.findByIdAndMemberId(linkId, memberId)
 			.orElseThrow(() -> new BusinessException(LinkErrorCode.LINK_NOT_FOUND));
 	}

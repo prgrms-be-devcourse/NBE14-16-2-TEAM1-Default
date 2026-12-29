@@ -206,6 +206,21 @@ public class Link {
 		return readAt != null;
 	}
 
+	public void markRead(LocalDateTime now) {
+		if (!isRead()) {
+			this.readAt = now;
+		}
+	}
+
+	public void markUnread(LocalDate today) {
+		if (isRead()) {
+			this.readAt = null;
+			this.unreadSince = today;
+			this.unreadNotifyCount = 0;
+			this.lastUnreadNotifiedDate = null;
+		}
+	}
+
 	/** 제목을 바꾼다. 빈 값이면 URL 앞 100자로 채우고 자동 제목으로 표시한다 (LINK-04). */
 	public void changeTitle(String newTitle) {
 		String value = titleOrUrl(newTitle, url);
