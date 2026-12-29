@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -57,6 +58,8 @@ public class SecurityConfig {
 		MemberService memberService, JwtAuthenticationEntryPoint authenticationEntryPoint,
 		ErrorResponseWriter errorResponseWriter) throws Exception {
 		http
+				// 허용할 주소는 CorsConfig에서 정한다. 사전 요청에는 토큰이 없으므로 인증보다 먼저 처리한다
+				.cors(Customizer.withDefaults())
 				.csrf(AbstractHttpConfigurer::disable)
 				.formLogin(AbstractHttpConfigurer::disable)
 				.httpBasic(AbstractHttpConfigurer::disable)
