@@ -55,7 +55,7 @@ public class CorsConfig {
 	}
 
 	/** 브라우저가 Origin 헤더로 보내는 형식(프로토콜, 도메인, 포트)인지. */
-	private static boolean isOrigin(String value) {
+	public static boolean isOrigin(String value) {
 		try {
 			URI uri = URI.create(value);
 			String port = uri.getPort() == -1 ? "" : ":" + uri.getPort();

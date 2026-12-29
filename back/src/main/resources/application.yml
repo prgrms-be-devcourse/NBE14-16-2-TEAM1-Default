@@ -50,6 +50,23 @@ auth:
 cors:
   allowed-origins: ${FRONTEND_ORIGINS:}  # API를 부를 수 있는 프론트 주소. 여러 개면 쉼표로 나눈다. local이 아니면 꼭 넣는다
 
+social-login:             # 키를 넣지 않은 서비스는 로그인할 수 없다. 값은 저장소에 올리지 않는다
+  api-origin: ${API_ORIGIN:}  # 이 서버의 주소. 소셜 서비스에 등록한 콜백 주소를 만들 때 쓴다
+  providers:
+    kakao:                # 이메일과 닉네임은 카카오 앱의 동의항목에서 정한다
+      client-id: ${KAKAO_CLIENT_ID:}
+      client-secret: ${KAKAO_CLIENT_SECRET:}
+      authorize-uri: https://kauth.kakao.com/oauth/authorize
+      token-uri: https://kauth.kakao.com/oauth/token
+      user-info-uri: https://kapi.kakao.com/v2/user/me
+    google:
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+      scope: openid email profile
+      authorize-uri: https://accounts.google.com/o/oauth2/v2/auth
+      token-uri: https://oauth2.googleapis.com/token
+      user-info-uri: https://openidconnect.googleapis.com/v1/userinfo
+
 admin:                    # 서버를 켤 때 만들 관리자 계정. 비우면 만들지 않는다. 값은 저장소에 올리지 않는다
   email: ${ADMIN_EMAIL:}
   password: ${ADMIN_PASSWORD:}
