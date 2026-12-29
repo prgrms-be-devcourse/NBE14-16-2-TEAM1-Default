@@ -18,7 +18,7 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 	@Query("select c from Collection c where c.member.id = :memberId and c.isDefault = true")
 	Optional<Collection> findDefaultByMemberId(@Param("memberId") Long memberId);
 
-	/** 기본 서랍 행을 잠그고 조회한다. 같은 회원의 서랍 생성을 한 번에 하나씩 처리할 때 쓴다. */
+	/** 기본 서랍 행을 잠그고 조회한다. 같은 회원의 서랍 생성과 수정을 한 번에 하나씩 처리할 때 쓴다. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select c from Collection c where c.member.id = :memberId and c.isDefault = true")
 	Optional<Collection> findDefaultByMemberIdForUpdate(@Param("memberId") Long memberId);
@@ -26,6 +26,10 @@ public interface CollectionRepository extends JpaRepository<Collection, Long> {
 	/** 내 서랍 수. 기본 서랍도 센다. */
 	@Query("select count(c) from Collection c where c.member.id = :memberId")
 	long countByMemberId(@Param("memberId") Long memberId);
+
+	/** 서랍 안의 링크 수. 휴지통에 있는 링크는 세지 않는다. */
+	@Query("select count(l) from Link l where l.collection.id = :collectionId and l.deletedAt is null")
+	long countLinks(@Param("collectionId") Long collectionId);
 
 	/** 남의 서랍은 조회되지 않게 회원 ID를 함께 조건으로 건다. */
 	@Query("select c from Collection c where c.id = :id and c.member.id = :memberId")
