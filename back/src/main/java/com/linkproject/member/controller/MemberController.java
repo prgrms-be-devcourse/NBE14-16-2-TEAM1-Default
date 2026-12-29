@@ -4,6 +4,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,6 +17,7 @@ import com.linkproject.global.security.LoginMember;
 import com.linkproject.member.dto.MemberResponse;
 import com.linkproject.member.dto.MemberUpdateRequest;
 import com.linkproject.member.dto.PasswordChangeRequest;
+import com.linkproject.member.dto.WithdrawalRequest;
 import com.linkproject.member.service.MemberService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -78,6 +80,31 @@ public class MemberController {
 	public ResponseEntity<ApiResponse<Void>> changePassword(@LoginMember AuthMember member,
 		@Valid @RequestBody PasswordChangeRequest request) {
 		memberService.changePassword(member.memberId(), request.currentPassword(), request.newPassword());
+		return loggedOutResponse();
+	}
+
+	@Operation(summary = "회원 탈퇴 (USER-04)",
+		description = "30일 동안 유예하고 그 안에는 되살릴 수 있다. 이메일 회원은 비밀번호를 보내야 하고, 소셜 회원은 본문 없이 불러도 된다. "
+			+ "Refresh Token을 모두 지우고 쿠키를 만료시키며, 이미 발급한 Access Token으로 부른 요청도 바로 40316으로 막는다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "탈퇴 성공",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":200,\"message\":null,\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+		description = "비밀번호가 틀리거나 비어 있음, 관리자",
+		content = @Content(mediaType = "application/json", examples = {
+			@ExampleObject(name = "40010 비밀번호가 틀림",
+				value = "{\"code\":40010,\"message\":\"현재 비밀번호가 올바르지 않습니다.\",\"content\":null}"),
+			@ExampleObject(name = "40013 관리자",
+				value = "{\"code\":40013,\"message\":\"관리자는 탈퇴할 수 없습니다.\",\"content\":null}")}))
+	@PostMapping("/withdrawal")
+	public ResponseEntity<ApiResponse<Void>> withdraw(@LoginMember AuthMember member,
+		@RequestBody(required = false) WithdrawalRequest request) {
+		memberService.withdraw(member.memberId(), request == null ? null : request.password());
+		return loggedOutResponse();
+	}
+
+	/** 모든 기기에서 로그아웃시킨 뒤의 응답. 이 브라우저의 쿠키도 지운다. */
+	private static ResponseEntity<ApiResponse<Void>> loggedOutResponse() {
 		return ResponseEntity.ok()
 			.header(HttpHeaders.SET_COOKIE, RefreshTokenCookie.expire().toString())
 			.body(ApiResponse.ok());

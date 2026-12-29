@@ -1,5 +1,7 @@
 package com.linkproject.member.service;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -8,10 +10,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.linkproject.auth.policy.MemberStatusPolicy;
 import com.linkproject.auth.service.RefreshTokenService;
 import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.global.error.CommonErrorCode;
+import com.linkproject.global.error.FieldErrorsContent;
 import com.linkproject.member.dto.MemberResponse;
 import com.linkproject.member.dto.MemberUpdateRequest;
 import com.linkproject.member.entity.Member;
@@ -108,19 +112,52 @@ public class MemberService {
 	 */
 	@Transactional
 	public void changePassword(Long memberId, String currentPassword, String newPassword) {
-		Member member = memberRepository.findByIdForUpdate(memberId)
-			.orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_TOKEN));
+		Member member = getMemberForUpdate(memberId);
 		if (member.isSocial()) {
 			throw new BusinessException(MemberErrorCode.SOCIAL_MEMBER_NOT_ALLOWED);
 		}
-		if (!passwordEncoder.matches(currentPassword, member.getPassword())) {
-			throw new BusinessException(MemberErrorCode.WRONG_PASSWORD);
-		}
+		checkPassword(member, currentPassword);
 		if (currentPassword.equals(newPassword)) {
 			throw new BusinessException(MemberErrorCode.SAME_PASSWORD);
 		}
 		member.changePassword(passwordEncoder.encode(newPassword));
 		refreshTokenService.deleteAll(memberId);
+	}
+
+	/**
+	 * 회원 탈퇴 (USER-04). 바로 지우지 않고 탈퇴를 요청한 시각만 기록하며, Refresh Token을 모두 지운다.
+	 * 상태(정상·정지)와 서랍·링크 같은 나머지 데이터는 유예 기간 동안 그대로 둔다.
+	 *
+	 * <p>필터를 통과한 뒤 다른 요청이 먼저 탈퇴시켰을 수 있으므로, 회원 행을 잠그고 상태를 다시 확인한다.
+	 * 탈퇴 시각이 바뀌면 유예 기간이 늘어난다.
+	 */
+	@Transactional
+	public void withdraw(Long memberId, String password) {
+		Member member = getMemberForUpdate(memberId);
+		MemberStatusPolicy.checkUsable(member);
+		if (member.getRole() == Role.ADMIN) {
+			throw new BusinessException(MemberErrorCode.WITHDRAWAL_NOT_ALLOWED);
+		}
+		if (!member.isSocial()) {
+			checkPassword(member, password);
+		}
+		member.withdraw(LocalDateTime.now());
+		refreshTokenService.deleteAll(memberId);
+	}
+
+	private void checkPassword(Member member, String password) {
+		if (password == null || password.isBlank()) {
+			throw new BusinessException(CommonErrorCode.INVALID_INPUT, new FieldErrorsContent(
+				List.of(new FieldErrorsContent.FieldErrorItem("password", "비밀번호를 입력해 주세요."))));
+		}
+		if (!passwordEncoder.matches(password, member.getPassword())) {
+			throw new BusinessException(MemberErrorCode.WRONG_PASSWORD);
+		}
+	}
+
+	private Member getMemberForUpdate(Long memberId) {
+		return memberRepository.findByIdForUpdate(memberId)
+			.orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_TOKEN));
 	}
 
 	/** 인증을 통과한 직후 회원이 삭제됐으면 필터와 같은 INVALID_TOKEN으로 응답한다. */

@@ -113,6 +113,11 @@ public class Member extends BaseTimeEntity {
 		this.password = encodedPassword;
 	}
 
+	/** 탈퇴를 요청한 시각을 기록한다. 이때부터 {@link #WITHDRAWAL_GRACE_PERIOD} 동안 되살릴 수 있다. */
+	public void withdraw(LocalDateTime now) {
+		this.withdrawnAt = now;
+	}
+
 	/** 로그인하면 호출한다. 로그인도 접속이므로 마지막 접속 시각도 함께 바꾼다. */
 	public void recordLogin(LocalDateTime now) {
 		this.lastLoginAt = now;
