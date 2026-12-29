@@ -12,6 +12,7 @@ import com.linkproject.collection.dto.CollectionCreateRequest;
 import com.linkproject.collection.dto.CollectionDetailResponse;
 import com.linkproject.collection.dto.CollectionListResponse;
 import com.linkproject.collection.dto.CollectionResponse;
+import com.linkproject.collection.dto.CollectionUpdateRequest;
 import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.exception.CollectionErrorCode;
 import com.linkproject.collection.repository.CollectionRepository;
@@ -51,7 +52,7 @@ public class CollectionService {
 	 * <p>미분류를 포함한 내 서랍 중 같은 이름이 있으면 409 DUPLICATE_COLLECTION_NAME,
 	 * 미분류를 포함해 이미 100개면 409 COLLECTION_LIMIT_EXCEEDED.
 	 * 동시에 만들어도 100개를 넘지 않게, 기본 서랍 행을 먼저 잠그고 개수를 센다.
-	 * 이름 변경과 겹쳐 미리 확인을 지나쳐도, DB 유니크 제약(회원·이름)에 걸리면 같은 409로 바꾼다.
+	 * 미리 확인을 지나쳐도, DB 유니크 제약(회원·이름)에 걸리면 같은 409로 바꾼다.
 	 * 다른 제약 위반은 이름 중복이 아니므로 바꾸지 않고 그대로 던진다.
 	 * 회원은 기본 서랍에서 꺼내 쓴다 (회원 Repository를 직접 쓰지 않기 위해서, 기본 서랍은 가입 때 반드시 생긴다).
 	 */
@@ -97,6 +98,39 @@ public class CollectionService {
 				.map(CollectionResponse::from)
 				.toList();
 		return new CollectionListResponse(items);
+	}
+
+	/** 서랍 상세 (COL-03). 없거나 남의 서랍이면 404 COLLECTION_NOT_FOUND. */
+	public CollectionDetailResponse getDetail(Long memberId, Long collectionId) {
+		return toDetail(getMyCollection(memberId, collectionId));
+	}
+
+	/**
+	 * 서랍 이름·색상 변경 (COL-04·COL-07). 보낸 값만 바꾸고 미분류도 바꿀 수 있다. 없거나 남의 서랍이면 404 COLLECTION_NOT_FOUND,
+	 * 다른 내 서랍과 이름이 같으면 409 DUPLICATE_COLLECTION_NAME. 지금과 같은 이름은 보내도 된다.
+	 *
+	 * <p>서랍 생성·수정이 겹쳐 같은 이름이 생기지 않게, 생성과 똑같이 기본 서랍 행을 먼저 잠그고 확인한다.
+	 * 저장할 때 이름과 색상을 함께 쓰므로, 색상만 바꿀 때도 잠가야 동시에 바꾼 이름을 옛 이름으로 덮어쓰지 않는다.
+	 */
+	@Transactional
+	public CollectionDetailResponse update(Long memberId, Long collectionId, CollectionUpdateRequest request) {
+		collectionRepository.findDefaultByMemberIdForUpdate(memberId)
+				.orElseThrow(() -> noDefaultCollection(memberId));
+		Collection collection = getMyCollection(memberId, collectionId);
+		if (request.name() != null && !request.name().equals(collection.getName())) {
+			if (collectionRepository.existsByMemberIdAndName(memberId, request.name())) {
+				throw new BusinessException(CollectionErrorCode.DUPLICATE_COLLECTION_NAME);
+			}
+			collection.rename(request.name());
+		}
+		if (request.color() != null) {
+			collection.changeColor(request.color());
+		}
+		return toDetail(collection);
+	}
+
+	private CollectionDetailResponse toDetail(Collection collection) {
+		return CollectionDetailResponse.from(collection, collectionRepository.countLinks(collection.getId()));
 	}
 
 	/**

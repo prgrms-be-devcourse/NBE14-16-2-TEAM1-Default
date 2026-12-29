@@ -92,6 +92,15 @@ public class Collection extends BaseTimeEntity {
 		return new Collection(member, DEFAULT_NAME, Color.GRAY, true);
 	}
 
+	/** 이름을 바꾼다. 앞뒤 공백은 제거한다. 같은 이름의 서랍이 있는지는 서비스에서 먼저 확인한다. */
+	public void rename(String newName) {
+		this.name = newName.strip();
+	}
+
+	public void changeColor(Color newColor) {
+		this.color = newColor;
+	}
+
 	/** 회원 ID. member는 지연 로딩이지만 ID만 꺼낼 때는 회원을 조회하지 않는다. */
 	public Long getMemberId() {
 		return member.getId();
