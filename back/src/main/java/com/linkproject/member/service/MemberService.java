@@ -116,9 +116,7 @@ public class MemberService {
 		if (member.isSocial()) {
 			throw new BusinessException(MemberErrorCode.SOCIAL_MEMBER_NOT_ALLOWED);
 		}
-		if (!passwordEncoder.matches(currentPassword, member.getPassword())) {
-			throw new BusinessException(MemberErrorCode.WRONG_PASSWORD);
-		}
+		checkPassword(member, currentPassword);
 		if (currentPassword.equals(newPassword)) {
 			throw new BusinessException(MemberErrorCode.SAME_PASSWORD);
 		}
