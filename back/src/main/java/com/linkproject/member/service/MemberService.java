@@ -20,6 +20,8 @@ import com.linkproject.member.dto.MemberResponse;
 import com.linkproject.member.dto.MemberUpdateRequest;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.Role;
+import com.linkproject.member.entity.SocialAccount;
+import com.linkproject.member.entity.SocialProvider;
 import com.linkproject.member.exception.MemberErrorCode;
 import com.linkproject.member.repository.MemberRepository;
 import com.linkproject.member.repository.SocialAccountRepository;
@@ -73,6 +75,23 @@ public class MemberService {
 			throw new BusinessException(MemberErrorCode.DUPLICATE_EMAIL);
 		}
 		return normalizedEmail;
+	}
+
+	/**
+	 * 소셜 회원 가입 (AUTH-05). 비밀번호가 없는 회원과 소셜 계정, 기본 서랍을 함께 만든다.
+	 * 같은 이메일의 회원이 이미 있으면 계정을 합치지 않고 가입을 막는다.
+	 */
+	@Transactional
+	public Member signupSocial(SocialProvider provider, String providerUserId, String email, String nickname) {
+		Member member = Member.create(getAvailableEmail(email), null, nickname);
+		register(member);
+		socialAccountRepository.save(SocialAccount.create(member, provider, providerUserId));
+		return member;
+	}
+
+	/** 소셜 서비스의 회원 번호로 회원을 찾는다. 소셜 이메일은 바뀔 수 있어 쓰지 않는다. */
+	public Optional<Member> findSocialMember(SocialProvider provider, String providerUserId) {
+		return socialAccountRepository.findMember(provider, providerUserId);
 	}
 
 	private Long register(Member member) {

@@ -46,6 +46,7 @@ public class SecurityConfig {
 		"/api/auth/login",
 		"/api/auth/refresh",
 		"/api/auth/logout",
+		"/api/auth/oauth2/**", // 소셜 로그인. state 쿠키로 확인한다
 		"/swagger-ui.html",
 		"/swagger-ui/**",
 		"/v3/api-docs/**",

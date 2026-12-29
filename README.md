@@ -63,6 +63,9 @@ cd back
 - 토큰 비밀키: 환경변수 `TOKEN_SECRET`(32바이트 이상). Refresh Token을 해시하고, 수신 거부 링크 같은 서명 토큰을 만들 때 쓴다. 값을 바꾸면 모든 회원이 다시 로그인해야 하고 이전 수신 거부 링크도 쓸 수 없다. 비워 뒀을 때의 동작은 `JWT_SECRET`과 같고, 두 값은 서로 다르게 정한다
 - 프론트 주소(CORS): 환경변수 `FRONTEND_ORIGINS`. `https://example.com`처럼 경로와 끝의 `/` 없이 넣고, 여러 개면 쉼표로 나눈다. `local`에서는 설정하지 않아도 `http://localhost:3000`을 허용한다. 다른 프로필에서 비어 있으면 서버가 켜지지 않는다. 로그인 쿠키를 주고받으려면 프론트는 요청에 `credentials: 'include'`를 넣고, 배포할 때 프론트와 API가 같은 사이트(예: `example.com`과 `api.example.com`)여야 한다
 - 메일 계정: 환경변수 `MAIL_HOST`, `MAIL_PORT`(기본 587), `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`(보내는 주소). `local`과 `test`에서는 메일을 보내지 않고 로그에 남기므로 설정하지 않아도 된다. `prod`에서 `MAIL_PORT`를 뺀 값이 하나라도 비어 있으면 서버가 켜지지 않는다
+- 소셜 로그인: 환경변수 `KAKAO_CLIENT_ID`(REST API 키), `KAKAO_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. 넣지 않아도 서버는 켜지고, 그 서비스의 로그인만 40118로 실패한다. 값은 저장소에 올리지 않는다
+  - 카카오·구글 개발자 사이트에 콜백 주소 `http://localhost:8080/api/auth/oauth2/kakao/callback`, `http://localhost:8080/api/auth/oauth2/google/callback`을 등록한다. 카카오는 동의항목에서 닉네임과 이메일을 필수 동의로 설정한다. 이메일은 비즈 앱만 설정할 수 있으므로 **앱 > 일반 > 비즈니스 정보**에서 개인 개발자 비즈 앱으로 먼저 바꾼다. 이메일을 받지 못하면 40019다
+  - 배포할 때는 `API_ORIGIN`에 서버 주소를 `https://api.example.com`처럼 넣고, 그 주소로 콜백 주소를 등록한다. 로그인이 끝나면 `FRONTEND_ORIGINS`의 첫 번째 주소로 돌아간다
 - 시간대: KST(Asia/Seoul)
 - Swagger UI: http://localhost:8080/swagger-ui.html
 - H2 콘솔: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:linkproject`)
@@ -161,6 +164,8 @@ Authorization: Bearer eyJ...
 | 탈퇴 유예 중인 회원 | 403 | 40316 `WITHDRAWAL_PENDING` |
 | 정지된 회원 | 403 | 40315 `USER_SUSPENDED` |
 | 권한 없음 | 403 | 40300 `FORBIDDEN` |
+
+**소셜 로그인** — 프론트는 `fetch`가 아니라 화면 이동으로 `/api/auth/oauth2/kakao`(또는 `google`)를 연다. 끝나면 프론트의 `/oauth/callback`으로 돌아온다. 주소에 `error`가 없으면 성공이므로 `POST /api/auth/refresh`로 Access Token을 받고, 있으면 그 에러 코드로 안내한다.
 
 **토큰 재발급** — Access Token이 만료되면(40101) `POST /api/auth/refresh`로 새로 받는다. 본문은 없고, 로그인할 때 받은 `refreshToken` 쿠키(7일)를 브라우저가 자동으로 보낸다.
 
