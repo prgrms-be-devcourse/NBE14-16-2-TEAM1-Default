@@ -21,6 +21,7 @@ import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.global.error.ErrorCode;
 import com.linkproject.global.response.PageResponse;
+import com.linkproject.link.dto.LinkIdsRequest;
 import com.linkproject.link.dto.TrashLinkResponse;
 import com.linkproject.link.entity.Link;
 import com.linkproject.link.exception.LinkErrorCode;
@@ -86,7 +87,7 @@ class TrashServiceTest {
 		Long first = saveTrash(study, DELETED_AT);
 		Long second = saveTrash(later, DELETED_AT);
 
-		trashService.restore(me.getId(), List.of(first, second, first));
+		trashService.restore(me.getId(), List.of(first, second));
 
 		assertThat(reload(first).getDeletedAt()).isNull();
 		assertThat(reload(first).getCollectionId()).isEqualTo(study.getId());
@@ -138,7 +139,7 @@ class TrashServiceTest {
 		List<Long> withDuplicate = Stream.concat(ids.stream(), Stream.of(ids.getFirst())).toList();
 		List<Long> tooMany = LongStream.rangeClosed(1, 51).boxed().toList();
 
-		trashService.restore(me.getId(), withDuplicate);
+		trashService.restore(me.getId(), new LinkIdsRequest(withDuplicate).linkIds());
 
 		assertThat(reload(ids.getLast()).getDeletedAt()).isNull();
 		assertErrorCode(() -> trashService.restore(me.getId(), tooMany), LinkErrorCode.BULK_LIMIT_EXCEEDED);

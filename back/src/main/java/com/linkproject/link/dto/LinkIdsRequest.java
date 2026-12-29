@@ -12,4 +12,9 @@ public record LinkIdsRequest(
 	@NotEmpty(message = "링크를 1개 이상 선택해 주세요.")
 	List<@NotNull(message = "링크 ID를 입력해 주세요.") Long> linkIds
 ) {
+
+	/** 검증하기 전에 중복을 뺀다. null이 많이 담겨 와도 하나만 검사한다. */
+	public LinkIdsRequest {
+		linkIds = linkIds == null ? null : linkIds.stream().distinct().toList();
+	}
 }

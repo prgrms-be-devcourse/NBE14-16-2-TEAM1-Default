@@ -14,8 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.linkproject.global.response.ApiResponse;
 import com.linkproject.global.security.AuthMember;
 import com.linkproject.global.security.LoginMember;
+import com.linkproject.link.dto.LinkBulkMoveRequest;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkDetailResponse;
+import com.linkproject.link.dto.LinkIdsRequest;
 import com.linkproject.link.dto.LinkSummary;
 import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.service.LinkService;
@@ -107,6 +109,56 @@ public class LinkController {
 	@DeleteMapping("/{linkId}")
 	public ResponseEntity<ApiResponse<Void>> delete(@LoginMember AuthMember member, @PathVariable Long linkId) {
 		linkService.delete(member.memberId(), linkId);
+		return ResponseEntity.ok(ApiResponse.ok());
+	}
+
+	@Operation(summary = "일괄 이동 (LINK-11)",
+		description = "여러 링크를 한 서랍으로 옮긴다. 하나라도 실패하면 아무것도 옮기지 않는다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "이동 성공",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":200,\"message\":null,\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "입력값 오류·50개를 넘음",
+		content = @Content(mediaType = "application/json", examples = {
+			@ExampleObject(name = "40000 링크를 고르지 않음", value = """
+				{"code":40000,"message":"입력값이 올바르지 않습니다.",\
+				"content":{"fieldErrors":[{"field":"linkIds","reason":"링크를 1개 이상 선택해 주세요."}]}}"""),
+			@ExampleObject(name = "40031 50개를 넘음",
+				value = "{\"code\":40031,\"message\":\"한 번에 처리할 수 있는 링크는 최대 50개입니다.\",\"content\":null}")}))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없거나 남의 링크·서랍",
+		content = @Content(mediaType = "application/json", examples = {
+			@ExampleObject(name = "40430 링크 없음",
+				value = "{\"code\":40430,\"message\":\"링크를 찾을 수 없습니다.\",\"content\":null}"),
+			@ExampleObject(name = "40420 서랍 없음",
+				value = "{\"code\":40420,\"message\":\"서랍을 찾을 수 없습니다.\",\"content\":null}")}))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "옮길 서랍이 가득 참",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40932,\"message\":\"서랍에 담을 수 있는 링크 수를 넘었습니다.\",\"content\":null}")))
+	@PostMapping("/bulk-move")
+	public ResponseEntity<ApiResponse<Void>> bulkMove(@LoginMember AuthMember member,
+		@Valid @RequestBody LinkBulkMoveRequest request) {
+		linkService.bulkMove(member.memberId(), request.linkIds(), request.collectionId());
+		return ResponseEntity.ok(ApiResponse.ok());
+	}
+
+	@Operation(summary = "일괄 삭제 (LINK-12)",
+		description = "여러 링크를 휴지통으로 옮긴다. 하나라도 실패하면 아무것도 지우지 않는다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "삭제 성공",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":200,\"message\":null,\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "입력값 오류·50개를 넘음",
+		content = @Content(mediaType = "application/json", examples = {
+			@ExampleObject(name = "40000 링크를 고르지 않음", value = """
+				{"code":40000,"message":"입력값이 올바르지 않습니다.",\
+				"content":{"fieldErrors":[{"field":"linkIds","reason":"링크를 1개 이상 선택해 주세요."}]}}"""),
+			@ExampleObject(name = "40031 50개를 넘음",
+				value = "{\"code\":40031,\"message\":\"한 번에 처리할 수 있는 링크는 최대 50개입니다.\",\"content\":null}")}))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없거나 남의 링크",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40430,\"message\":\"링크를 찾을 수 없습니다.\",\"content\":null}")))
+	@PostMapping("/bulk-delete")
+	public ResponseEntity<ApiResponse<Void>> bulkDelete(@LoginMember AuthMember member,
+		@Valid @RequestBody LinkIdsRequest request) {
+		linkService.bulkDelete(member.memberId(), request.linkIds());
 		return ResponseEntity.ok(ApiResponse.ok());
 	}
 }

@@ -39,6 +39,16 @@ public interface LinkRepository extends JpaRepository<Link, Long> {
 	@Query("select count(l) from Link l where l.collection.id = :collectionId and l.deletedAt is null")
 	long countActiveByCollectionId(@Param("collectionId") Long collectionId);
 
+	/** 서랍의 링크 중 linkIds에 없는 링크 수. 휴지통의 링크는 세지 않는다. */
+	@Query("select count(l) from Link l where l.collection.id = :collectionId and l.deletedAt is null "
+		+ "and l.id not in :linkIds")
+	long countActiveByCollectionIdExcluding(@Param("collectionId") Long collectionId,
+		@Param("linkIds") List<Long> linkIds);
+
+	/** 내 링크 여러 개 조회. 없거나 남의 링크, 휴지통의 링크는 결과에서 빠지므로 부르는 쪽에서 개수를 비교한다. */
+	@Query("select l from Link l where l.id in :linkIds and l.member.id = :memberId and l.deletedAt is null")
+	List<Link> findAllByIdsAndMemberId(@Param("linkIds") List<Long> linkIds, @Param("memberId") Long memberId);
+
 	/** 내 휴지통 목록 (TRASH-02). 서랍 이름을 응답에 담으므로 collection을 함께 가져온다. */
 	@Query(value = """
 		select l from Link l join fetch l.collection
