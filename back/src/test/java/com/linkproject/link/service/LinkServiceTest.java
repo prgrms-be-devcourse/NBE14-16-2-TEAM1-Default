@@ -49,7 +49,7 @@ class LinkServiceTest {
 	@Test
 	void 서랍을_고르지_않으면_미분류_서랍에_저장된다() {
 		LinkSummary response = linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", "메모", null));
+			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", "메모", null, null));
 
 		assertThat(response.linkId()).isNotNull();
 		assertThat(response.collectionId()).isEqualTo(defaultCollection.getId());
@@ -65,7 +65,7 @@ class LinkServiceTest {
 	@Test
 	void 고른_서랍에_저장된다() {
 		LinkSummary response = linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", null, null, devCollection.getId()));
+			new LinkCreateRequest("https://spring.io/blog", null, null, devCollection.getId(), null));
 
 		assertThat(response.collectionId()).isEqualTo(devCollection.getId());
 		assertThat(response.collectionName()).isEqualTo("개발 공부");
@@ -74,14 +74,14 @@ class LinkServiceTest {
 	@Test
 	void 제목을_비우면_URL이_제목이_된다() {
 		LinkSummary response = linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", "", null, null));
+			new LinkCreateRequest("https://spring.io/blog", "", null, null, null));
 
 		assertThat(response.title()).isEqualTo("https://spring.io/blog");
 	}
 
 	@Test
 	void 같은_서랍에_같은_URL을_여러_번_저장할_수_있다() {
-		LinkCreateRequest request = new LinkCreateRequest("https://spring.io/blog", null, null, null);
+		LinkCreateRequest request = new LinkCreateRequest("https://spring.io/blog", null, null, null, null);
 
 		Long first = linkService.create(me.getId(), request).linkId();
 		Long second = linkService.create(me.getId(), request).linkId();
@@ -91,10 +91,10 @@ class LinkServiceTest {
 
 	@Test
 	void 다른_서랍이면_같은_URL도_저장할_수_있다() {
-		linkService.create(me.getId(), new LinkCreateRequest("https://spring.io/blog", null, null, null));
+		linkService.create(me.getId(), new LinkCreateRequest("https://spring.io/blog", null, null, null, null));
 
 		LinkSummary response = linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", null, null, devCollection.getId()));
+			new LinkCreateRequest("https://spring.io/blog", null, null, devCollection.getId(), null));
 
 		assertThat(response.collectionId()).isEqualTo(devCollection.getId());
 	}
@@ -105,26 +105,26 @@ class LinkServiceTest {
 		Collection othersCollection = collectionRepository.save(Collection.createDefault(other));
 
 		assertErrorCode(() -> linkService.create(me.getId(),
-				new LinkCreateRequest("https://spring.io/blog", null, null, othersCollection.getId())),
+				new LinkCreateRequest("https://spring.io/blog", null, null, othersCollection.getId(), null)),
 			CollectionErrorCode.COLLECTION_NOT_FOUND);
 	}
 
 	@Test
 	void http_https가_아니면_잘못된_URL이다() {
 		assertErrorCode(() -> linkService.create(me.getId(),
-			new LinkCreateRequest("ftp://spring.io/file", null, null, null)), LinkErrorCode.INVALID_URL);
+			new LinkCreateRequest("ftp://spring.io/file", null, null, null, null)), LinkErrorCode.INVALID_URL);
 	}
 
 	@Test
 	void 호스트가_없으면_잘못된_URL이다() {
 		assertErrorCode(() -> linkService.create(me.getId(),
-			new LinkCreateRequest("https:///a", null, null, null)), LinkErrorCode.INVALID_URL);
+			new LinkCreateRequest("https:///a", null, null, null, null)), LinkErrorCode.INVALID_URL);
 	}
 
 	@Test
 	void 호스트가_잘못되면_잘못된_URL이다() {
 		assertErrorCode(() -> linkService.create(me.getId(),
-			new LinkCreateRequest("https://a..b.com/x", null, null, null)), LinkErrorCode.INVALID_URL);
+			new LinkCreateRequest("https://a..b.com/x", null, null, null, null)), LinkErrorCode.INVALID_URL);
 	}
 
 	private void assertErrorCode(Runnable action, ErrorCode expected) {

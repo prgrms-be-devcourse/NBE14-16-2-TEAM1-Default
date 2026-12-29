@@ -45,8 +45,8 @@ class CollectionLinkControllerTest {
 	void setUp() {
 		Member me = testMembers.create();
 		collection = collectionService.getDefaultCollection(me.getId());
-		linkService.create(me.getId(), new LinkCreateRequest("https://b.com", "B", "메모", null));
-		linkService.create(me.getId(), new LinkCreateRequest("https://a.com", "A", null, null));
+		linkService.create(me.getId(), new LinkCreateRequest("https://b.com", "B", "메모", null, null));
+		linkService.create(me.getId(), new LinkCreateRequest("https://a.com", "A", null, null, null));
 
 		login = testMembers.loginAs(me);
 	}

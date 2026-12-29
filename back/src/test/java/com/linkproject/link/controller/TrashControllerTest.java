@@ -45,7 +45,7 @@ class TrashControllerTest {
 		Member me = testMembers.create();
 		login = testMembers.loginAs(me);
 		linkId = linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", null, null)).linkId();
+			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", null, null, null)).linkId();
 		linkService.delete(me.getId(), linkId);
 	}
 

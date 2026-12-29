@@ -106,7 +106,7 @@ class LinkLimitServiceTest {
 		fill(collection, 100);
 
 		assertLimitExceeded(() -> linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", null, null, collection.getId())));
+			new LinkCreateRequest("https://spring.io/blog", null, null, collection.getId(), null)));
 	}
 
 	@Test

@@ -57,7 +57,7 @@ class LinkConcurrentUpdateTest {
 			.setParameter("id", linkId)
 			.executeUpdate();
 
-		linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, "새 제목", null, null));
+		linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, "새 제목", null, null, null));
 		entityManager.flush();
 		entityManager.clear();
 
@@ -67,6 +67,6 @@ class LinkConcurrentUpdateTest {
 	}
 
 	private Long save(String url) {
-		return linkService.create(me.getId(), new LinkCreateRequest(url, null, null, collection.getId())).linkId();
+		return linkService.create(me.getId(), new LinkCreateRequest(url, null, null, collection.getId(), null)).linkId();
 	}
 }

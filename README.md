@@ -236,7 +236,7 @@ class LinkControllerTest {
     void 내_링크_상세를_조회한다() throws Exception {
         Member me = testMembers.create(); // 닉네임을 정하려면 create("지민")
         Long linkId = linkService.create(me.getId(),
-            new LinkCreateRequest("https://spring.io/blog", null, null, null)).linkId();
+            new LinkCreateRequest("https://spring.io/blog", null, null, null, null)).linkId();
 
         mockMvc.perform(get("/api/links/{linkId}", linkId).with(testMembers.loginAs(me)))
             .andExpect(status().isOk());
@@ -250,7 +250,7 @@ class LinkControllerTest {
 Member me = testMembers.create();
 Member other = testMembers.create();
 Long linkId = linkService.create(me.getId(),
-    new LinkCreateRequest("https://spring.io/blog", null, null, null)).linkId();
+    new LinkCreateRequest("https://spring.io/blog", null, null, null, null)).linkId();
 
 mockMvc.perform(get("/api/links/{linkId}", linkId).with(testMembers.loginAs(other)))
     .andExpect(status().isNotFound())

@@ -130,7 +130,7 @@ class LinkListServiceTest {
 	@Test
 	void 다른_서랍의_링크는_나오지_않는다() {
 		Collection other = collectionRepository.save(Collection.create(me, "개발 공부"));
-		linkService.create(me.getId(), new LinkCreateRequest("https://other.com", "다른 서랍", null, other.getId()));
+		linkService.create(me.getId(), new LinkCreateRequest("https://other.com", "다른 서랍", null, other.getId(), null));
 
 		assertThat(list(null, latest()).items()).extracting(LinkSummary::title).containsExactly("C", "A", "B");
 	}
@@ -162,7 +162,7 @@ class LinkListServiceTest {
 	}
 
 	private Long saveLink(String url, String title, LocalDateTime createdAt) {
-		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(url, title, null, null)).linkId();
+		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(url, title, null, null, null)).linkId();
 		execute("update link set created_at = :value where id = :id", createdAt, linkId);
 		return linkId;
 	}

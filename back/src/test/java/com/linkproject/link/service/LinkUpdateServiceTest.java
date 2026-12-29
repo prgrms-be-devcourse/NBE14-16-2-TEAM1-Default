@@ -160,16 +160,16 @@ class LinkUpdateServiceTest {
 	void 남의_링크면_링크를_찾을_수_없다() {
 		Member stranger = memberRepository.save(Member.create("other@test.com", "{bcrypt}hash", "남"));
 
-		assertErrorCode(() -> linkService.update(stranger.getId(), linkId, new LinkUpdateRequest(null, "제목", null, null)),
+		assertErrorCode(() -> linkService.update(stranger.getId(), linkId, new LinkUpdateRequest(null, "제목", null, null, null)),
 			LinkErrorCode.LINK_NOT_FOUND);
 	}
 
 	private Long save(String url, String title, String memo) {
-		return linkService.create(me.getId(), new LinkCreateRequest(url, title, memo, collection.getId())).linkId();
+		return linkService.create(me.getId(), new LinkCreateRequest(url, title, memo, collection.getId(), null)).linkId();
 	}
 
 	private LinkDetailResponse update(String url, String title, String memo) {
-		LinkDetailResponse response = linkService.update(me.getId(), linkId, new LinkUpdateRequest(url, title, memo, null));
+		LinkDetailResponse response = linkService.update(me.getId(), linkId, new LinkUpdateRequest(url, title, memo, null, null));
 		entityManager.flush();
 		return response;
 	}

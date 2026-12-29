@@ -17,7 +17,7 @@ import jakarta.persistence.LockModeType;
 
 public interface TagRepository extends JpaRepository<Tag, Long> {
 
-	/** 회원 행을 잠그고 조회한다. 같은 회원의 태그 생성·수정·삭제를 한 번에 하나씩 처리할 때 쓴다. */
+	/** 회원 행을 잠그고 조회한다. 같은 회원의 태그 생성·수정·삭제와 링크 연결을 한 번에 하나씩 처리할 때 쓴다. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select m from Member m where m.id = :memberId")
 	Optional<Member> findMemberForUpdate(@Param("memberId") Long memberId);
@@ -25,6 +25,10 @@ public interface TagRepository extends JpaRepository<Tag, Long> {
 	/** 남의 태그는 조회되지 않게 회원 ID를 함께 조건으로 건다. */
 	@Query("select t from Tag t where t.id = :tagId and t.member.id = :memberId")
 	Optional<Tag> findByIdAndMemberId(@Param("tagId") Long tagId, @Param("memberId") Long memberId);
+
+	/** 여러 태그를 한 번에 조회한다. 없거나 남의 태그는 빠지므로, 부르는 쪽에서 개수를 비교한다. */
+	@Query("select t from Tag t where t.id in :tagIds and t.member.id = :memberId")
+	List<Tag> findAllByIdsAndMemberId(@Param("tagIds") List<Long> tagIds, @Param("memberId") Long memberId);
 
 	/** 내 태그 중 같은 이름이 있는지. nameKey는 {@link Tag#toNameKey}로 만든 값이다. */
 	@Query("select count(t) > 0 from Tag t where t.member.id = :memberId and t.nameKey = :nameKey")

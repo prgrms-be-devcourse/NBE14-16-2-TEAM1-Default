@@ -1,7 +1,12 @@
 package com.linkproject.link.dto;
 
-import com.linkproject.link.entity.Link;
+import java.util.List;
 
+import com.linkproject.link.entity.Link;
+import com.linkproject.tag.entity.Tag;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -14,6 +19,7 @@ import jakarta.validation.constraints.Size;
  * @param title 빈 값으로 보내면 URL이 제목이 된다
  * @param memo 빈 값으로 보내면 메모를 지운다
  * @param collectionId 옮길 서랍 (LINK-06). 지금 서랍과 같으면 그대로 둔다
+ * @param tagIds 보낸 목록으로 교체한다. 빈 목록이면 모두 뗀다. 중복을 빼고 최대 10개
  */
 public record LinkUpdateRequest(
 	@Pattern(regexp = "(?s).*\\S.*", message = "URL을 입력해 주세요.")
@@ -26,6 +32,14 @@ public record LinkUpdateRequest(
 	@Size(max = Link.MEMO_MAX_LENGTH, message = "메모는 최대 500자입니다.")
 	String memo,
 
-	Long collectionId
+	Long collectionId,
+
+	@Schema(description = "태그 ID. 보낸 목록으로 교체하고 []이면 모두 뗀다. 중복을 빼고 최대 10개", example = "[3, 5]", nullable = true)
+	@Size(max = Tag.MAX_PER_LINK, message = "태그는 최대 10개까지 붙일 수 있습니다.")
+	List<@NotNull(message = "태그 ID를 입력해 주세요.") Long> tagIds
 ) {
+
+	public LinkUpdateRequest {
+		tagIds = tagIds == null ? null : tagIds.stream().distinct().toList();
+	}
 }

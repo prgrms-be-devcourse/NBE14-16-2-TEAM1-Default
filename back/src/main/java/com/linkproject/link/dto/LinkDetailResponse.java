@@ -27,7 +27,7 @@ public record LinkDetailResponse(
 	LocalDateTime updatedAt
 ) {
 
-	public static LinkDetailResponse from(Link link) {
+	public static LinkDetailResponse from(Link link, List<LinkTagResponse> tags) {
 		return new LinkDetailResponse(
 			link.getId(),
 			link.getCollectionId(),
@@ -38,7 +38,7 @@ public record LinkDetailResponse(
 			link.getDescription(),
 			link.getThumbnailUrl(),
 			link.getPreviewStatus(),
-			List.of(),
+			tags,
 			link.isRead(),
 			link.isFavorite(),
 			link.getRemindDate(),

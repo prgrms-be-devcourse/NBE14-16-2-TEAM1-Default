@@ -41,6 +41,8 @@ public class Tag extends BaseTimeEntity {
 	public static final int NAME_MAX_LENGTH = 20;
 	/** 회원 한 명이 가질 수 있는 태그 수. */
 	public static final int MAX_PER_MEMBER = 50;
+	/** 링크 하나에 붙일 수 있는 태그 수. */
+	public static final int MAX_PER_LINK = 10;
 	/** 회원·이름 유니크 제약 이름. 저장 중 이 제약에 걸렸는지 구분할 때 쓴다. */
 	public static final String UK_MEMBER_NAME_KEY = "uk_tag_member_name_key";
 

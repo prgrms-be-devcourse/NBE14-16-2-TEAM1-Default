@@ -106,7 +106,7 @@ class LinkDeleteServiceTest {
 	}
 
 	private Long save(String url) {
-		return linkService.create(me.getId(), new LinkCreateRequest(url, null, "메모", collection.getId())).linkId();
+		return linkService.create(me.getId(), new LinkCreateRequest(url, null, "메모", collection.getId(), null)).linkId();
 	}
 
 	/** DB에 반영한 뒤 다시 읽는다. */
