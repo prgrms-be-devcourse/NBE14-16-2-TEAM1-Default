@@ -22,6 +22,7 @@ import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.Role;
 import com.linkproject.member.exception.MemberErrorCode;
 import com.linkproject.member.repository.MemberRepository;
+import com.linkproject.member.repository.SocialAccountRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -34,6 +35,7 @@ import lombok.RequiredArgsConstructor;
 public class MemberService {
 
 	private final MemberRepository memberRepository;
+	private final SocialAccountRepository socialAccountRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final CollectionService collectionService;
 	private final RefreshTokenService refreshTokenService;
@@ -93,7 +95,7 @@ public class MemberService {
 
 	/** 내 정보 조회 (USER-01). */
 	public MemberResponse getMe(Long memberId) {
-		return MemberResponse.from(getMember(memberId));
+		return toResponse(getMember(memberId));
 	}
 
 	/** 내 정보 수정 (USER-02). 보낸 값만 바꾼다. 닉네임은 중복을 허용하고 비밀번호를 묻지 않는다. */
@@ -103,7 +105,7 @@ public class MemberService {
 		if (request.nickname() != null) {
 			member.changeNickname(request.nickname());
 		}
-		return MemberResponse.from(member);
+		return toResponse(member);
 	}
 
 	/**
@@ -113,7 +115,7 @@ public class MemberService {
 	@Transactional
 	public void changePassword(Long memberId, String currentPassword, String newPassword) {
 		Member member = getMemberForUpdate(memberId);
-		if (member.isSocial()) {
+		if (isSocial(member)) {
 			throw new BusinessException(MemberErrorCode.SOCIAL_MEMBER_NOT_ALLOWED);
 		}
 		checkPassword(member, currentPassword);
@@ -138,7 +140,7 @@ public class MemberService {
 		if (member.getRole() == Role.ADMIN) {
 			throw new BusinessException(MemberErrorCode.WITHDRAWAL_NOT_ALLOWED);
 		}
-		if (!member.isSocial()) {
+		if (!isSocial(member)) {
 			checkPassword(member, password);
 		}
 		member.withdraw(LocalDateTime.now());
@@ -153,6 +155,15 @@ public class MemberService {
 		if (!passwordEncoder.matches(password, member.getPassword())) {
 			throw new BusinessException(MemberErrorCode.WRONG_PASSWORD);
 		}
+	}
+
+	private MemberResponse toResponse(Member member) {
+		return MemberResponse.from(member, isSocial(member));
+	}
+
+	/** 소셜 로그인 회원인지. 비밀번호가 없는지가 아니라 소셜 계정이 있는지로 확인한다. */
+	private boolean isSocial(Member member) {
+		return socialAccountRepository.existsByMemberId(member.getId());
 	}
 
 	private Member getMemberForUpdate(Long memberId) {

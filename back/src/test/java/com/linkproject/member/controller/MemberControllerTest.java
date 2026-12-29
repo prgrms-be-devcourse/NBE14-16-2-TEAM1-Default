@@ -21,7 +21,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
@@ -35,6 +34,7 @@ import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.support.TestMembers;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.MemberStatus;
+import com.linkproject.member.entity.SocialProvider;
 import com.linkproject.member.service.MemberService;
 
 @SpringBootTest
@@ -91,12 +91,13 @@ class MemberControllerTest {
 	}
 
 	@Test
-	void 관리자는_ADMIN이고_비밀번호가_없는_회원은_소셜_회원이다() throws Exception {
-		Member admin = testMembers.createAdmin();
-		ReflectionTestUtils.setField(admin, "password", null);
-
-		mockMvc.perform(get(ME).with(testMembers.loginAs(admin)))
+	void 관리자는_ADMIN이고_소셜_계정이_있는_회원은_소셜_회원이다() throws Exception {
+		mockMvc.perform(get(ME).with(testMembers.loginAs(testMembers.createAdmin())))
 			.andExpect(jsonPath("$.content.role").value("ADMIN"))
+			.andExpect(jsonPath("$.content.isSocial").value(false));
+
+		mockMvc.perform(get(ME).with(testMembers.loginAs(testMembers.createSocial(SocialProvider.KAKAO, "1"))))
+			.andExpect(jsonPath("$.content.role").value("USER"))
 			.andExpect(jsonPath("$.content.isSocial").value(true));
 	}
 
@@ -195,9 +196,7 @@ class MemberControllerTest {
 
 	@Test
 	void 소셜_회원은_비밀번호를_바꿀_수_없다() throws Exception {
-		ReflectionTestUtils.setField(member, "password", null);
-
-		changePassword(member, PASSWORD, NEW_PASSWORD)
+		changePassword(testMembers.createSocial(SocialProvider.KAKAO, "1"), PASSWORD, NEW_PASSWORD)
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.code").value(40310));
 	}
@@ -273,11 +272,11 @@ class MemberControllerTest {
 
 	@Test
 	void 소셜_회원은_본문_없이_탈퇴한다() throws Exception {
-		ReflectionTestUtils.setField(member, "password", null);
+		Member social = testMembers.createSocial(SocialProvider.KAKAO, "1");
 
-		withdraw(member, null).andExpect(status().isOk());
+		withdraw(social, null).andExpect(status().isOk());
 
-		assertThat(member.isWithdrawn()).isTrue();
+		assertThat(social.isWithdrawn()).isTrue();
 	}
 
 	@Test
