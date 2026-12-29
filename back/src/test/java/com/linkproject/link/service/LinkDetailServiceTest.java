@@ -50,7 +50,7 @@ class LinkDetailServiceTest {
 		me = memberRepository.save(Member.create("me@test.com", "{bcrypt}hash", "민지"));
 		collection = collectionRepository.save(Collection.create(me, "개발 공부"));
 		linkId = linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", "메모", collection.getId())).linkId();
+			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", "메모", collection.getId(), null)).linkId();
 	}
 
 	@Test

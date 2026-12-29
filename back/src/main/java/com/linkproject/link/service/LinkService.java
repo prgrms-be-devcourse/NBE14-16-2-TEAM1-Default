@@ -2,6 +2,7 @@ package com.linkproject.link.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -24,12 +25,14 @@ import com.linkproject.global.response.PageResponse;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.dto.LinkDetailResponse;
 import com.linkproject.link.dto.LinkSummary;
+import com.linkproject.link.dto.LinkTagResponse;
 import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.entity.Link;
 import com.linkproject.link.event.LinkEnrichRequestedEvent;
 import com.linkproject.link.exception.LinkErrorCode;
 import com.linkproject.link.repository.LinkRepository;
 import com.linkproject.link.util.UrlNormalizer;
+import com.linkproject.tag.service.LinkTagService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -48,9 +51,13 @@ public class LinkService {
 	private final LinkRepository linkRepository;
 	private final CollectionService collectionService;
 	private final LinkLimitService linkLimitService;
+	private final LinkTagService linkTagService;
 	private final ApplicationEventPublisher eventPublisher;
 
-	/** 링크 추가 (LINK-01). 서랍을 고르지 않으면 미분류 서랍에 저장하고, 서랍이 가득 차면 40932. */
+	/**
+	 * 링크 추가 (LINK-01). 서랍을 고르지 않으면 미분류 서랍에 저장하고, 서랍이 가득 차면 40932.
+	 * 없거나 남의 태그가 있으면 40480이고 링크도 저장하지 않는다.
+	 */
 	@Transactional
 	public LinkSummary create(Long memberId, LinkCreateRequest request) {
 		validateUrl(request.url());
@@ -61,8 +68,11 @@ public class LinkService {
 
 		Link saved = linkRepository.save(
 			Link.create(collection.getMember(), collection, request.url(), request.title(), request.memo()));
+		if (request.tagIds() != null && !request.tagIds().isEmpty()) {
+			linkTagService.replaceTags(saved, request.tagIds());
+		}
 		eventPublisher.publishEvent(new LinkEnrichRequestedEvent(saved.getId()));
-		return LinkSummary.from(saved);
+		return LinkSummary.from(saved, linkTagService.getTags(saved));
 	}
 
 	/** 서랍의 링크 목록 (LINK-02). 남의 서랍이면 40420, 허용하지 않은 정렬이면 40000. */
@@ -72,17 +82,20 @@ public class LinkService {
 		validateSort(pageable.getSort());
 
 		Page<Link> links = linkRepository.findPageByCollectionId(collectionId, read, withIdTieBreaker(pageable));
-		return PageResponse.from(links, LinkSummary::from);
+		Map<Long, List<LinkTagResponse>> tags = linkTagService.getTags(links.getContent());
+		return PageResponse.from(links,
+			link -> LinkSummary.from(link, tags.getOrDefault(link.getId(), List.of())));
 	}
 
 	/** 링크 상세 (LINK-03). 없거나 남의 링크면 40430. */
 	public LinkDetailResponse getLink(Long memberId, Long linkId) {
 		Link link = findMyLink(memberId, linkId);
-		return LinkDetailResponse.from(link);
+		return LinkDetailResponse.from(link, linkTagService.getTags(link));
 	}
 
 	/**
-	 * 링크 수정 (LINK-04). 보낸 값만 바꾸고, 없거나 남의 링크면 40430.
+	 * 링크 수정 (LINK-04). 보낸 값만 바꾸고, 없거나 남의 링크면 40430, 없거나 남의 태그가 있으면 40480.
+	 * 태그만 바꾸면 수정일은 그대로다.
 	 * URL이 바뀌면 보강을 처음부터 다시 한다 (커밋 뒤 자동 보강 이벤트 발행).
 	 * 서랍을 옮길 때(LINK-06) 내 서랍이 아니면 40420, 가득 찼으면 40932이고 다른 값도 바뀌지 않는다.
 	 */
@@ -102,7 +115,10 @@ public class LinkService {
 		if (request.memo() != null) {
 			link.changeMemo(request.memo());
 		}
-		return LinkDetailResponse.from(link);
+		if (request.tagIds() != null) {
+			linkTagService.replaceTags(link, request.tagIds());
+		}
+		return LinkDetailResponse.from(link, linkTagService.getTags(link));
 	}
 
 	/** 링크 삭제 (LINK-05). 휴지통으로 옮긴다. 없거나 남의 링크, 이미 휴지통에 있는 링크면 40430. */

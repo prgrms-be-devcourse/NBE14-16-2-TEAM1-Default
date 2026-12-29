@@ -157,7 +157,7 @@ class LinkEnrichServiceTest {
 
 	@Test
 	void 링크를_저장하면_커밋_뒤_비동기로_보강된다() {
-		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null)).linkId();
+		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null, null)).linkId();
 
 		Link link = awaitLink(linkId, found -> found.getPreviewStatus() != PreviewStatus.PENDING);
 		assertThat(link.getPreviewStatus()).isEqualTo(PreviewStatus.DONE);
@@ -167,7 +167,7 @@ class LinkEnrichServiceTest {
 	@Test
 	void 링크_저장이_롤백되면_보강하지_않는다() {
 		transactionTemplate.executeWithoutResult(status -> {
-			linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null));
+			linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null, null));
 			status.setRollbackOnly();
 		});
 
@@ -179,7 +179,7 @@ class LinkEnrichServiceTest {
 	void 보강이_실패해도_저장한_링크는_남는다() {
 		when(pageFetcher.fetch(anyString())).thenReturn(PageFetchResult.failure(PageFetchFailure.UNKNOWN_HOST));
 
-		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, "제목", "메모", null)).linkId();
+		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, "제목", "메모", null, null)).linkId();
 
 		Link link = awaitLink(linkId, found -> found.getPreviewStatus() != PreviewStatus.PENDING);
 		assertThat(link.getPreviewStatus()).isEqualTo(PreviewStatus.FAILED);
@@ -226,11 +226,11 @@ class LinkEnrichServiceTest {
 	@Test
 	void URL을_바꾸면_커밋_뒤_새_URL로_다시_보강한다() {
 		when(pageFetcher.fetch(URL)).thenReturn(PageFetchResult.success("", "본문 내용"));
-		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null)).linkId();
+		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null, null)).linkId();
 		awaitLink(linkId, found -> found.getPreviewStatus() == PreviewStatus.DONE);
 		when(pageFetcher.fetch(NEW_URL)).thenReturn(PageFetchResult.success("Kotlin Docs", "새 본문"));
 
-		linkService.update(me.getId(), linkId, new LinkUpdateRequest(NEW_URL, null, null, null));
+		linkService.update(me.getId(), linkId, new LinkUpdateRequest(NEW_URL, null, null, null, null));
 
 		verify(pageFetcher, timeout(ASYNC_WAIT_MILLIS)).fetch(NEW_URL);
 		Link link = awaitLink(linkId, found -> found.getPreviewStatus() == PreviewStatus.DONE);
@@ -240,9 +240,9 @@ class LinkEnrichServiceTest {
 
 	@Test
 	void URL이_그대로면_다시_보강하지_않는다() {
-		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null)).linkId();
+		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null, null)).linkId();
 
-		linkService.update(me.getId(), linkId, new LinkUpdateRequest(URL, "새 제목", null, null));
+		linkService.update(me.getId(), linkId, new LinkUpdateRequest(URL, "새 제목", null, null, null));
 
 		verify(linkEnrichListener, times(1)).onEnrichRequested(any());
 		awaitLink(linkId, found -> found.getPreviewStatus() != PreviewStatus.PENDING);

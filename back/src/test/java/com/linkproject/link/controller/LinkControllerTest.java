@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,20 +16,27 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.linkproject.collection.entity.Collection;
+import com.linkproject.global.entity.Color;
 import com.linkproject.global.support.TestMembers;
 import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.service.LinkService;
 import com.linkproject.member.entity.Member;
+import com.linkproject.tag.dto.TagCreateRequest;
+import com.linkproject.tag.service.TagService;
 
 /** 이슈 #15·#17·#18: 링크 추가(201)·상세 조회(200)·수정(200)의 응답 형식과 에러 응답(400·404). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
 class LinkControllerTest {
+
+	@Autowired
+	private TagService tagService;
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -91,7 +100,7 @@ class LinkControllerTest {
 	@Test
 	void 내_링크를_상세_조회하면_200과_링크를_돌려준다() throws Exception {
 		Long linkId = linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", null, null)).linkId();
+			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", null, null, null)).linkId();
 
 		mockMvc.perform(get("/api/links/{linkId}", linkId).with(login))
 			.andExpect(status().isOk())
@@ -113,7 +122,7 @@ class LinkControllerTest {
 	@Test
 	void 링크를_수정하면_200과_수정된_링크를_돌려준다() throws Exception {
 		Long linkId = linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", null, null)).linkId();
+			new LinkCreateRequest("https://spring.io/blog", "Spring Blog", null, null, null)).linkId();
 
 		mockMvc.perform(patch("/api/links/{linkId}", linkId).with(login)
 				.contentType(MediaType.APPLICATION_JSON)
@@ -128,7 +137,7 @@ class LinkControllerTest {
 	@Test
 	void URL을_빈_값으로_수정하면_400이다() throws Exception {
 		Long linkId = linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", null, null, null)).linkId();
+			new LinkCreateRequest("https://spring.io/blog", null, null, null, null)).linkId();
 
 		mockMvc.perform(patch("/api/links/{linkId}", linkId).with(login)
 				.contentType(MediaType.APPLICATION_JSON)
@@ -151,7 +160,7 @@ class LinkControllerTest {
 	@Test
 	void 링크를_삭제하면_200이고_다시_조회하면_404다() throws Exception {
 		Long linkId = linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", null, null, null)).linkId();
+			new LinkCreateRequest("https://spring.io/blog", null, null, null, null)).linkId();
 
 		mockMvc.perform(delete("/api/links/{linkId}", linkId).with(login))
 			.andExpect(status().isOk())
@@ -168,5 +177,51 @@ class LinkControllerTest {
 		mockMvc.perform(delete("/api/links/{linkId}", 1L))
 			.andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.code").value(40100));
+	}
+
+	@Test
+	void 태그를_붙여_추가하고_수정하면_응답에_태그가_나온다() throws Exception {
+		Long tagId = tagService.create(me.getId(), new TagCreateRequest("Spring", Color.GREEN)).tagId();
+
+		mockMvc.perform(post("/api/links").with(login).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"url\": \"https://spring.io/blog\", \"tagIds\": [%d, %d]}".formatted(tagId, tagId)))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.content.tags.length()").value(1))
+			.andExpect(jsonPath("$.content.tags[0].tagId").value(tagId))
+			.andExpect(jsonPath("$.content.tags[0].name").value("Spring"))
+			.andExpect(jsonPath("$.content.tags[0].color").value("GREEN"));
+
+		Long linkId = linkService.create(me.getId(),
+			new LinkCreateRequest("https://spring.io/blog", null, null, null, List.of(tagId))).linkId();
+		patchTags(linkId, "[]")
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content.tags").isEmpty());
+		patchTags(linkId, "[999999]")
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40480));
+	}
+
+	@Test
+	void 태그가_중복을_빼고_10개를_넘거나_null이_섞여_있으면_400이다() throws Exception {
+		Long linkId = linkService.create(me.getId(),
+			new LinkCreateRequest("https://spring.io/blog", null, null, null, null)).linkId();
+
+		patchTags(linkId, "[1,2,3,4,5,6,7,8,9,10,11]")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000))
+			.andExpect(jsonPath("$.content.fieldErrors[0].field").value("tagIds"))
+			.andExpect(jsonPath("$.content.fieldErrors[0].reason").value("태그는 최대 10개까지 붙일 수 있습니다."));
+		patchTags(linkId, "[1,1,2,3,4,5,6,7,8,9,10]")
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40480));
+		patchTags(linkId, "[null]")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000))
+			.andExpect(jsonPath("$.content.fieldErrors[0].reason").value("태그 ID를 입력해 주세요."));
+	}
+
+	private ResultActions patchTags(Long linkId, String tagIds) throws Exception {
+		return mockMvc.perform(patch("/api/links/{linkId}", linkId).with(login)
+			.contentType(MediaType.APPLICATION_JSON).content("{\"tagIds\": " + tagIds + "}"));
 	}
 }

@@ -26,7 +26,7 @@ public record LinkSummary(
 	LocalDateTime updatedAt
 ) {
 
-	public static LinkSummary from(Link link) {
+	public static LinkSummary from(Link link, List<LinkTagResponse> tags) {
 		return new LinkSummary(
 			link.getId(),
 			link.getCollectionId(),
@@ -37,7 +37,7 @@ public record LinkSummary(
 			link.getDescription(),
 			link.getThumbnailUrl(),
 			link.getPreviewStatus(),
-			List.of(),
+			tags,
 			link.isRead(),
 			link.isFavorite(),
 			link.getRemindDate(),

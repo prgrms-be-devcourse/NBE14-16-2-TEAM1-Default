@@ -63,7 +63,7 @@ class TestMembersTest {
 		Member me = testMembers.create();
 		Member other = testMembers.create();
 		Long linkId = linkService.create(me.getId(),
-			new LinkCreateRequest("https://spring.io/blog", null, null, null)).linkId();
+			new LinkCreateRequest("https://spring.io/blog", null, null, null, null)).linkId();
 
 		mockMvc.perform(get("/api/links/{linkId}", linkId).with(testMembers.loginAs(me)))
 			.andExpect(status().isOk());
