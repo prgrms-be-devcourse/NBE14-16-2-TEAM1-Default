@@ -103,7 +103,7 @@ public class LinkService {
 	public LinkDetailResponse update(Long memberId, Long linkId, LinkUpdateRequest request) {
 		Link link = findMyLink(memberId, linkId);
 		if (request.collectionId() != null && !request.collectionId().equals(link.getCollectionId())) {
-			link.moveTo(linkLimitService.lockAndCheck(memberId, request.collectionId(), 1));
+			link.moveTo(linkLimitService.lockAndCheck(memberId, request.collectionId(), List.of(linkId)));
 		}
 		// 제목을 먼저 바꿔야, 지금 제목을 새 URL과 함께 보내도 자동 제목이 유지된다
 		if (request.title() != null) {
@@ -125,6 +125,29 @@ public class LinkService {
 	@Transactional
 	public void delete(Long memberId, Long linkId) {
 		moveToTrash(List.of(findMyLink(memberId, linkId)));
+	}
+
+	/**
+	 * 일괄 이동 (LINK-11). 50개를 넘으면 40031, 하나라도 없거나 남의 링크면 40430, 내 서랍이 아니면 40420,
+	 * 서랍이 가득 차면 40932이고 아무것도 옮기지 않는다.
+	 *
+	 * @param linkIds 중복을 제거한 링크 ID
+	 */
+	@Transactional
+	public void bulkMove(Long memberId, List<Long> linkIds, Long collectionId) {
+		List<Link> links = findMyLinks(memberId, linkIds);
+		Collection collection = linkLimitService.lockAndCheck(memberId, collectionId, linkIds);
+		links.forEach(link -> link.moveTo(collection));
+	}
+
+	/**
+	 * 일괄 삭제 (LINK-12). 휴지통으로 옮긴다. 50개를 넘으면 40031, 하나라도 없거나 남의 링크면 40430이고 아무것도 지우지 않는다.
+	 *
+	 * @param linkIds 중복을 제거한 링크 ID
+	 */
+	@Transactional
+	public void bulkDelete(Long memberId, List<Long> linkIds) {
+		moveToTrash(findMyLinks(memberId, linkIds));
 	}
 
 	/**
@@ -189,6 +212,15 @@ public class LinkService {
 	private Link findMyLink(Long memberId, Long linkId) {
 		return linkRepository.findByIdAndMemberId(linkId, memberId)
 			.orElseThrow(() -> new BusinessException(LinkErrorCode.LINK_NOT_FOUND));
+	}
+
+	private List<Link> findMyLinks(Long memberId, List<Long> linkIds) {
+		linkLimitService.checkBulkSize(linkIds);
+		List<Link> links = linkRepository.findAllByIdsAndMemberId(linkIds, memberId);
+		if (links.size() != linkIds.size()) {
+			throw new BusinessException(LinkErrorCode.LINK_NOT_FOUND);
+		}
+		return links;
 	}
 
 	/**

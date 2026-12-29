@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -43,6 +44,9 @@ class LinkLimitServiceTest {
 
 	@Autowired
 	private LinkService linkService;
+
+	@Autowired
+	private TrashService trashService;
 
 	@Autowired
 	private LinkRepository linkRepository;
@@ -134,6 +138,51 @@ class LinkLimitServiceTest {
 
 		assertThat(saved).isEqualTo(5);
 		assertThat(linkRepository.countActiveByCollectionId(collection.getId())).isEqualTo(100);
+	}
+
+	@Test
+	void 같은_이동_요청이_동시에_두_번_와도_둘_다_성공한다() throws Exception {
+		fill(collection, 99);
+		Long linkId = linkRepository.save(newLink(defaultCollection, 1000)).getId();
+
+		runTogether(() -> linkService.bulkMove(me.getId(), List.of(linkId), collection.getId()));
+
+		assertThat(linkRepository.countActiveByCollectionId(collection.getId())).isEqualTo(100);
+	}
+
+	@Test
+	void 같은_복구_요청이_동시에_두_번_와도_둘_다_성공한다() throws Exception {
+		fill(collection, 99);
+		Link link = newLink(collection, 1000);
+		link.moveToTrash(LocalDateTime.now());
+		Long linkId = linkRepository.save(link).getId();
+
+		runTogether(() -> trashService.restore(me.getId(), List.of(linkId)));
+
+		assertThat(linkRepository.countActiveByCollectionId(collection.getId())).isEqualTo(100);
+	}
+
+	/** 첫 요청이 서랍을 잠근 채 커밋하지 않은 동안 같은 요청을 한 번 더 보낸다. 하나라도 실패하면 예외를 던진다. */
+	private void runTogether(Runnable request) throws Exception {
+		try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+			Future<?> second = transactionTemplate.execute(status -> {
+				request.run();
+				entityManager.flush();
+				Future<?> waiting = executor.submit(request);
+				sleep();
+				return waiting;
+			});
+			second.get();
+		}
+	}
+
+	/** 두 번째 요청이 링크를 읽고 서랍 잠금을 기다릴 때까지 기다린다. */
+	private void sleep() {
+		try {
+			Thread.sleep(300);
+		} catch (InterruptedException exception) {
+			throw new IllegalStateException(exception);
+		}
 	}
 
 	private void check(Collection target, int adding) {

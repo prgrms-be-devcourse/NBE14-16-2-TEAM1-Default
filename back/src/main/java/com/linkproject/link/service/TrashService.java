@@ -26,8 +26,6 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class TrashService {
 
-	private static final int BULK_LIMIT = 50;
-
 	/** 최근 삭제순. 함께 삭제해 시각이 같은 링크는 id로 순서를 고정한다. */
 	private static final Sort RECENTLY_DELETED = Sort.by(Sort.Direction.DESC, "deletedAt", "id");
 
@@ -44,25 +42,24 @@ public class TrashService {
 	/**
 	 * 링크 복구 (TRASH-03). 하나라도 내 휴지통에 없으면 40430, 서랍 하나라도 가득 차면 40932이고 아무것도 복구하지 않는다.
 	 * 서랍은 ID 순서로 잠근다. 여러 서랍을 복구하는 요청이 동시에 와도 서로를 기다리며 멈추지 않게 한다.
+	 *
+	 * @param linkIds 중복을 제거한 링크 ID
 	 */
 	@Transactional
 	public void restore(Long memberId, List<Long> linkIds) {
 		List<Link> links = findMyTrashLinks(memberId, linkIds);
-		Map<Long, Long> countByCollectionId = links.stream()
-			.collect(Collectors.groupingBy(Link::getCollectionId, TreeMap::new, Collectors.counting()));
-		countByCollectionId.forEach((collectionId, count) ->
-			linkLimitService.lockAndCheck(memberId, collectionId, count.intValue()));
+		Map<Long, List<Long>> idsByCollectionId = links.stream()
+			.collect(Collectors.groupingBy(Link::getCollectionId, TreeMap::new,
+				Collectors.mapping(Link::getId, Collectors.toList())));
+		idsByCollectionId.forEach((collectionId, ids) -> linkLimitService.lockAndCheck(memberId, collectionId, ids));
 		links.forEach(Link::restore);
 	}
 
-	/** 중복을 뺀 링크가 50개를 넘으면 40031, 하나라도 내 휴지통에 없으면 40430. */
+	/** 링크가 50개를 넘으면 40031, 하나라도 내 휴지통에 없으면 40430. */
 	private List<Link> findMyTrashLinks(Long memberId, List<Long> linkIds) {
-		List<Long> distinctIds = linkIds.stream().distinct().toList();
-		if (distinctIds.size() > BULK_LIMIT) {
-			throw new BusinessException(LinkErrorCode.BULK_LIMIT_EXCEEDED);
-		}
-		List<Link> links = linkRepository.findAllInTrash(distinctIds, memberId);
-		if (links.size() != distinctIds.size()) {
+		linkLimitService.checkBulkSize(linkIds);
+		List<Link> links = linkRepository.findAllInTrash(linkIds, memberId);
+		if (links.size() != linkIds.size()) {
 			throw new BusinessException(LinkErrorCode.LINK_NOT_FOUND);
 		}
 		return links;
