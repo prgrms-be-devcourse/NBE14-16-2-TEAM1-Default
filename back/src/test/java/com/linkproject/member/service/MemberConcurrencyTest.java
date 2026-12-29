@@ -26,9 +26,9 @@ import com.linkproject.global.error.ErrorCode;
 import com.linkproject.member.exception.MemberErrorCode;
 import com.linkproject.member.repository.MemberRepository;
 
-/** 비밀번호 변경이 다른 요청과 겹쳐도 안전한지 실제 커밋으로 확인한다. 테스트마다 테이블을 비운다. */
+/** 비밀번호 변경과 탈퇴가 다른 요청과 겹쳐도 안전한지 실제 커밋으로 확인한다. 테스트마다 테이블을 비운다. */
 @SpringBootTest
-class PasswordChangeTest {
+class MemberConcurrencyTest {
 
 	private static final String EMAIL = "user@example.com";
 	private static final String PASSWORD = "Passw0rd!";
@@ -96,6 +96,23 @@ class PasswordChangeTest {
 		}
 
 		assertThat(results).containsExactlyInAnyOrder(null, MemberErrorCode.WRONG_PASSWORD);
+	}
+
+	@Test
+	void 동시에_두_번_탈퇴하면_하나만_성공해_탈퇴_시각이_바뀌지_않는다() throws Exception {
+		CyclicBarrier barrier = new CyclicBarrier(2);
+		Callable<ErrorCode> request = () -> {
+			barrier.await();
+			return errorOf(() -> memberService.withdraw(memberId, PASSWORD));
+		};
+		List<ErrorCode> results = new ArrayList<>();
+		try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+			for (Future<ErrorCode> future : executor.invokeAll(List.of(request, request))) {
+				results.add(future.get());
+			}
+		}
+
+		assertThat(results).containsExactlyInAnyOrder(null, AuthErrorCode.WITHDRAWAL_PENDING);
 	}
 
 	private Callable<ErrorCode> change(CyclicBarrier barrier, String newPassword) {

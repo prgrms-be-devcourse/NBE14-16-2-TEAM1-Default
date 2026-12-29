@@ -11,6 +11,7 @@ public enum MemberErrorCode implements ErrorCode {
 
 	WRONG_PASSWORD(HttpStatus.BAD_REQUEST, 40010, "현재 비밀번호가 올바르지 않습니다."),
 	SAME_PASSWORD(HttpStatus.BAD_REQUEST, 40011, "현재 비밀번호와 다른 비밀번호를 입력해 주세요."),
+	WITHDRAWAL_NOT_ALLOWED(HttpStatus.BAD_REQUEST, 40013, "관리자는 탈퇴할 수 없습니다."),
 	SOCIAL_MEMBER_NOT_ALLOWED(HttpStatus.FORBIDDEN, 40310, "소셜 로그인 회원은 사용할 수 없습니다."),
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, 40910, "이미 사용 중인 이메일입니다.");
 
