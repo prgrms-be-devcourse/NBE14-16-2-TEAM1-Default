@@ -60,9 +60,9 @@ public class LinkController {
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 
-	@Operation(summary = "링크 수정 (LINK-04)",
+	@Operation(summary = "링크 수정 (LINK-04, LINK-06)",
 		description = "보낸 값만 바꾼다. 제목을 빈 값으로 보내면 URL이 제목이 되고, 메모를 빈 값으로 보내면 메모를 지운다. "
-			+ "URL이 바뀌면 보강을 다시 한다.")
+			+ "URL이 바뀌면 보강을 다시 한다. collectionId를 보내면 그 서랍으로 옮긴다.")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "수정 성공")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "입력값 오류·잘못된 URL",
 		content = @Content(mediaType = "application/json", examples = {
@@ -71,9 +71,15 @@ public class LinkController {
 				"content":{"fieldErrors":[{"field":"url","reason":"URL을 입력해 주세요."}]}}"""),
 			@ExampleObject(name = "40030 잘못된 URL",
 				value = "{\"code\":40030,\"message\":\"올바른 URL이 아닙니다.\",\"content\":null}")}))
-	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없거나 남의 링크",
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없거나 남의 링크·서랍",
+		content = @Content(mediaType = "application/json", examples = {
+			@ExampleObject(name = "40430 링크 없음",
+				value = "{\"code\":40430,\"message\":\"링크를 찾을 수 없습니다.\",\"content\":null}"),
+			@ExampleObject(name = "40420 서랍 없음",
+				value = "{\"code\":40420,\"message\":\"서랍을 찾을 수 없습니다.\",\"content\":null}")}))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "옮길 서랍이 가득 참",
 		content = @Content(mediaType = "application/json", examples = @ExampleObject(
-			value = "{\"code\":40430,\"message\":\"링크를 찾을 수 없습니다.\",\"content\":null}")))
+			value = "{\"code\":40932,\"message\":\"서랍에 담을 수 있는 링크 수를 넘었습니다.\",\"content\":null}")))
 	@PatchMapping("/{linkId}")
 	public ResponseEntity<ApiResponse<LinkDetailResponse>> update(@LoginMember AuthMember member,
 		@PathVariable Long linkId, @Valid @RequestBody LinkUpdateRequest request) {

@@ -160,7 +160,7 @@ class LinkUpdateServiceTest {
 	void 남의_링크면_링크를_찾을_수_없다() {
 		Member stranger = memberRepository.save(Member.create("other@test.com", "{bcrypt}hash", "남"));
 
-		assertErrorCode(() -> linkService.update(stranger.getId(), linkId, new LinkUpdateRequest(null, "제목", null)),
+		assertErrorCode(() -> linkService.update(stranger.getId(), linkId, new LinkUpdateRequest(null, "제목", null, null)),
 			LinkErrorCode.LINK_NOT_FOUND);
 	}
 
@@ -169,7 +169,7 @@ class LinkUpdateServiceTest {
 	}
 
 	private LinkDetailResponse update(String url, String title, String memo) {
-		LinkDetailResponse response = linkService.update(me.getId(), linkId, new LinkUpdateRequest(url, title, memo));
+		LinkDetailResponse response = linkService.update(me.getId(), linkId, new LinkUpdateRequest(url, title, memo, null));
 		entityManager.flush();
 		return response;
 	}
