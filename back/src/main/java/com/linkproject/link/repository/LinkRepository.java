@@ -1,5 +1,6 @@
 package com.linkproject.link.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -37,4 +38,16 @@ public interface LinkRepository extends JpaRepository<Link, Long> {
 	/** 서랍의 링크 수. 휴지통의 링크는 세지 않는다. */
 	@Query("select count(l) from Link l where l.collection.id = :collectionId and l.deletedAt is null")
 	long countActiveByCollectionId(@Param("collectionId") Long collectionId);
+
+	/** 내 휴지통 목록 (TRASH-02). 서랍 이름을 응답에 담으므로 collection을 함께 가져온다. */
+	@Query(value = """
+		select l from Link l join fetch l.collection
+		where l.member.id = :memberId and l.deletedAt is not null
+		""",
+		countQuery = "select count(l) from Link l where l.member.id = :memberId and l.deletedAt is not null")
+	Page<Link> findTrashPageByMemberId(@Param("memberId") Long memberId, Pageable pageable);
+
+	/** 내 휴지통에 있는 링크만 조회한다. 없거나 남의 링크, 휴지통에 없는 링크는 결과에서 빠진다. */
+	@Query("select l from Link l where l.id in :linkIds and l.member.id = :memberId and l.deletedAt is not null")
+	List<Link> findAllInTrash(@Param("linkIds") List<Long> linkIds, @Param("memberId") Long memberId);
 }

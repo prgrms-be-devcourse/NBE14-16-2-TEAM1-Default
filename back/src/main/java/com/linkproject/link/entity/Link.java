@@ -64,6 +64,8 @@ public class Link {
 	public static final int TITLE_MAX_LENGTH = 100;
 	public static final int MEMO_MAX_LENGTH = 500;
 	public static final int DESCRIPTION_MAX_LENGTH = 300;
+	/** 휴지통에 보관하는 날수. 지나면 자동으로 영구 삭제한다 (TRASH-02). */
+	public static final int TRASH_RETENTION_DAYS = 30;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -187,6 +189,11 @@ public class Link {
 	/** 휴지통으로 옮긴다 (LINK-05). 읽음·즐겨찾기·메모·리마인드 날짜·서랍은 그대로 둔다. */
 	public void moveToTrash(LocalDateTime now) {
 		this.deletedAt = now;
+	}
+
+	/** 휴지통에서 원래 서랍으로 되돌린다 (TRASH-03). */
+	public void restore() {
+		this.deletedAt = null;
 	}
 
 	/** API 응답의 read 값. 별도 컬럼 없이 readAt이 있는지로 계산한다. */
