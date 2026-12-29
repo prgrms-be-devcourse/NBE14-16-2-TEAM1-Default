@@ -118,6 +118,11 @@ public class Member extends BaseTimeEntity {
 		this.withdrawnAt = now;
 	}
 
+	/** 탈퇴를 취소한다. 상태는 바꾸지 않으므로 정지된 회원은 계속 정지 상태다. */
+	public void restore() {
+		this.withdrawnAt = null;
+	}
+
 	/** 로그인하면 호출한다. 로그인도 접속이므로 마지막 접속 시각도 함께 바꾼다. */
 	public void recordLogin(LocalDateTime now) {
 		this.lastLoginAt = now;

@@ -14,7 +14,7 @@ import com.linkproject.member.entity.Member;
 import com.linkproject.member.service.MemberService;
 
 /**
- * 인증 서비스: 로그인, 토큰 재발급, 로그아웃.
+ * 인증 서비스: 로그인, 탈퇴 복구, 토큰 재발급, 로그아웃.
  */
 @Service
 @Transactional(readOnly = true)
@@ -49,16 +49,45 @@ public class AuthService {
 	 */
 	@Transactional
 	public IssuedTokens login(String email, String rawPassword) {
-		LocalDateTime now = LocalDateTime.now();
+		Member member = authenticate(email, rawPassword);
+		if (member.isWithdrawalGraceOver(LocalDateTime.now())) {
+			throw new BusinessException(AuthErrorCode.INVALID_CREDENTIALS);
+		}
+		return startLogin(member);
+	}
+
+	/**
+	 * 이메일 회원의 탈퇴 복구 (USER-07). 탈퇴를 취소하고 로그인과 같게 처리한다.
+	 *
+	 * <p>정지된 회원은 복구만 하고 USER_SUSPENDED로 응답한다. 이때도 복구는 저장돼야 하므로
+	 * BusinessException에는 롤백하지 않는다.
+	 */
+	@Transactional(noRollbackFor = BusinessException.class)
+	public IssuedTokens restore(String email, String rawPassword) {
+		return restoreAndLogin(authenticate(email, rawPassword));
+	}
+
+	/** 본인 확인이 끝난 회원을 되살리고 로그인시킨다. 소셜 회원의 복구(#104)도 본인 확인만 다르고 여기부터 같다. */
+	private IssuedTokens restoreAndLogin(Member member) {
+		memberService.restore(member);
+		return startLogin(member);
+	}
+
+	/** 이메일과 비밀번호가 맞는 회원을 찾는다. 없는 이메일이어도 비밀번호를 비교해 응답 시간을 비슷하게 한다. */
+	private Member authenticate(String email, String rawPassword) {
 		Member member = memberService.findByEmail(email).orElse(null);
 		boolean hasPassword = member != null && member.getPassword() != null;
 		boolean matches = passwordEncoder.matches(rawPassword, hasPassword ? member.getPassword() : dummyPassword);
-		if (!hasPassword || !matches || member.isWithdrawalGraceOver(now)) {
+		if (!hasPassword || !matches) {
 			throw new BusinessException(AuthErrorCode.INVALID_CREDENTIALS);
 		}
+		return member;
+	}
+
+	private IssuedTokens startLogin(Member member) {
 		MemberStatusPolicy.checkUsable(member);
 
-		member.recordLogin(now);
+		member.recordLogin(LocalDateTime.now());
 		return issueTokens(member, refreshTokenService.issue(member));
 	}
 

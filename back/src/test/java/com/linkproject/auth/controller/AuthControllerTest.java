@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.linkproject.auth.repository.RefreshTokenRepository;
 import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.member.repository.MemberRepository;
+import com.linkproject.member.service.MemberService;
 
 import jakarta.servlet.http.Cookie;
 
@@ -32,6 +33,9 @@ class AuthControllerTest {
 
 	@Autowired
 	private MemberRepository memberRepository;
+
+	@Autowired
+	private MemberService memberService;
 
 	@Autowired
 	private CollectionRepository collectionRepository;
@@ -145,6 +149,36 @@ class AuthControllerTest {
 			.andExpect(jsonPath("$.code").value(40116))
 			.andExpect(jsonPath("$.content").value(Matchers.nullValue()))
 			.andExpect(cookie().doesNotExist("refreshToken"));
+	}
+
+	@Test
+	void 탈퇴한_회원이_복구하면_accessToken과_쿠키를_준다() throws Exception {
+		signup("user@example.com", "Password1!", "링크왕");
+		Long memberId = memberRepository.findByEmail("user@example.com").orElseThrow().getId();
+		memberService.withdraw(memberId, "Password1!");
+		login("user@example.com", "Password1!").andExpect(jsonPath("$.code").value(40316));
+
+		restore("user@example.com", "Password1!")
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content.accessToken").isNotEmpty())
+			.andExpect(cookie().httpOnly("refreshToken", true));
+
+		restore("user@example.com", "Password1!")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40014))
+			.andExpect(cookie().doesNotExist("refreshToken"));
+	}
+
+	@Test
+	void 복구_입력값이_비어_있으면_400이다() throws Exception {
+		restore("", "")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000));
+	}
+
+	private ResultActions restore(String email, String password) throws Exception {
+		return mockMvc.perform(post("/api/auth/restore").contentType(MediaType.APPLICATION_JSON)
+			.content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, password)));
 	}
 
 	@Test

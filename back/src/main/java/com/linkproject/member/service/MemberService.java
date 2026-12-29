@@ -23,6 +23,8 @@ import com.linkproject.member.entity.Role;
 import com.linkproject.member.exception.MemberErrorCode;
 import com.linkproject.member.repository.MemberRepository;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -37,6 +39,7 @@ public class MemberService {
 	private final PasswordEncoder passwordEncoder;
 	private final CollectionService collectionService;
 	private final RefreshTokenService refreshTokenService;
+	private final EntityManager entityManager;
 
 	/**
 	 * 회원가입 (AUTH-01). 회원을 저장하고 같은 트랜잭션에서 기본 서랍 "미분류"를 만든 뒤 회원 ID를 돌려준다.
@@ -143,6 +146,24 @@ public class MemberService {
 		}
 		member.withdraw(LocalDateTime.now());
 		refreshTokenService.deleteAll(memberId);
+	}
+
+	/**
+	 * 탈퇴 복구 (USER-07). 탈퇴를 취소하고, 탈퇴와 동시에 로그인해 남은 Refresh Token이 있으면 지운다.
+	 * 본인 확인은 부르는 쪽에서 먼저 한다.
+	 *
+	 * <p>조회한 뒤에 다른 요청이 먼저 복구했을 수 있으므로, 회원 행을 잠그고 값을 다시 읽어 확인한다.
+	 *
+	 * <p>부르는 쪽의 트랜잭션이 에러로 응답하면서도 커밋할 수 있게 BusinessException에는 롤백하지 않는다.
+	 */
+	@Transactional(noRollbackFor = BusinessException.class)
+	public void restore(Member member) {
+		entityManager.refresh(member, LockModeType.PESSIMISTIC_WRITE);
+		if (!member.isWithdrawn() || member.isWithdrawalGraceOver(LocalDateTime.now())) {
+			throw new BusinessException(MemberErrorCode.RESTORE_NOT_AVAILABLE);
+		}
+		member.restore();
+		refreshTokenService.deleteAll(member.getId());
 	}
 
 	private void checkPassword(Member member, String password) {
