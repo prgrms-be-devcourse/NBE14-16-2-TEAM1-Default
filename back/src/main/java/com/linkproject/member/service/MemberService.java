@@ -8,8 +8,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.linkproject.auth.service.RefreshTokenService;
 import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.error.BusinessException;
+import com.linkproject.global.error.CommonErrorCode;
+import com.linkproject.member.dto.MemberResponse;
+import com.linkproject.member.dto.MemberUpdateRequest;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.Role;
 import com.linkproject.member.exception.MemberErrorCode;
@@ -28,6 +32,7 @@ public class MemberService {
 	private final MemberRepository memberRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final CollectionService collectionService;
+	private final RefreshTokenService refreshTokenService;
 
 	/**
 	 * 회원가입 (AUTH-01). 회원을 저장하고 같은 트랜잭션에서 기본 서랍 "미분류"를 만든 뒤 회원 ID를 돌려준다.
@@ -80,6 +85,48 @@ public class MemberService {
 		} catch (DataIntegrityViolationException exception) {
 			throw new BusinessException(MemberErrorCode.DUPLICATE_EMAIL);
 		}
+	}
+
+	/** 내 정보 조회 (USER-01). */
+	public MemberResponse getMe(Long memberId) {
+		return MemberResponse.from(getMember(memberId));
+	}
+
+	/** 내 정보 수정 (USER-02). 보낸 값만 바꾼다. 닉네임은 중복을 허용하고 비밀번호를 묻지 않는다. */
+	@Transactional
+	public MemberResponse updateMe(Long memberId, MemberUpdateRequest request) {
+		Member member = getMember(memberId);
+		if (request.nickname() != null) {
+			member.changeNickname(request.nickname());
+		}
+		return MemberResponse.from(member);
+	}
+
+	/**
+	 * 비밀번호 변경 (USER-03). 바꾸면 그 회원의 Refresh Token을 모두 지워 모든 기기에서 다시 로그인하게 한다.
+	 * 이미 발급한 Access Token은 만료될 때까지(최대 30분) 쓸 수 있다.
+	 */
+	@Transactional
+	public void changePassword(Long memberId, String currentPassword, String newPassword) {
+		Member member = memberRepository.findByIdForUpdate(memberId)
+			.orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_TOKEN));
+		if (member.isSocial()) {
+			throw new BusinessException(MemberErrorCode.SOCIAL_MEMBER_NOT_ALLOWED);
+		}
+		if (!passwordEncoder.matches(currentPassword, member.getPassword())) {
+			throw new BusinessException(MemberErrorCode.WRONG_PASSWORD);
+		}
+		if (currentPassword.equals(newPassword)) {
+			throw new BusinessException(MemberErrorCode.SAME_PASSWORD);
+		}
+		member.changePassword(passwordEncoder.encode(newPassword));
+		refreshTokenService.deleteAll(memberId);
+	}
+
+	/** 인증을 통과한 직후 회원이 삭제됐으면 필터와 같은 INVALID_TOKEN으로 응답한다. */
+	private Member getMember(Long memberId) {
+		return memberRepository.findById(memberId)
+			.orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_TOKEN));
 	}
 
 	/** 토큰의 회원 ID로 회원을 찾는다. JWT 필터가 요청마다 상태를 확인할 때 쓴다. */
