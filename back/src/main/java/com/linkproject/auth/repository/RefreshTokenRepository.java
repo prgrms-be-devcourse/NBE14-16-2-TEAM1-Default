@@ -40,9 +40,10 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 	@Query("delete from RefreshToken r where r.member.id = :memberId")
 	int deleteAllByMemberId(@Param("memberId") Long memberId);
 
+	/** 그 회원의 토큰 중 묶음(family_id)이 같은 토큰을 지운다. family_id에는 인덱스가 없어 회원 조건을 함께 걸어 회원 인덱스를 쓴다. */
 	@Modifying
-	@Query("delete from RefreshToken r where r.familyId = :familyId")
-	int deleteAllByFamilyId(@Param("familyId") String familyId);
+	@Query("delete from RefreshToken r where r.member.id = :memberId and r.familyId = :familyId")
+	int deleteAllByMemberIdAndFamilyId(@Param("memberId") Long memberId, @Param("familyId") String familyId);
 
 	@Modifying
 	@Query("delete from RefreshToken r where r.expiresAt <= :now")

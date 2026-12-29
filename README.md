@@ -139,7 +139,7 @@ public ResponseEntity<ApiResponse<LinkDetail>> detail(@LoginMember AuthMember me
 }
 ```
 
-- 가입·로그인·토큰 재발급·Swagger·H2 콘솔 외의 모든 API는 토큰이 필요하다. 토큰 없이 부르면 Controller에 오기 전에 401로 막히므로 `member`가 null인지 확인하지 않아도 된다. 새 공개 API는 `SecurityConfig`의 `PUBLIC_PATHS`에 추가한다.
+- 가입·로그인·토큰 재발급·로그아웃·Swagger·H2 콘솔 외의 모든 API는 토큰이 필요하다. 토큰 없이 부르면 Controller에 오기 전에 401로 막히므로 `member`가 null인지 확인하지 않아도 된다. 새 공개 API는 `SecurityConfig`의 `PUBLIC_PATHS`에 추가한다.
 - 토큰은 로그인해서 받고, 이후 요청의 `Authorization` 헤더에 넣는다. 30분 동안 쓸 수 있고, 로컬 서버를 다시 켜면 가입부터 다시 해야 한다 (H2 메모리 DB).
 
 ```http

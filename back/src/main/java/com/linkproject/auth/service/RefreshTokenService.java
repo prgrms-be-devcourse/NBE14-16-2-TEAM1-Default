@@ -96,8 +96,9 @@ public class RefreshTokenService {
 		Optional.ofNullable(token)
 			.flatMap(value -> refreshTokenRepository.findByTokenHash(tokenHasher.hash(value)))
 			.ifPresent(found -> {
-				refreshTokenRepository.findMemberForUpdate(found.getMember().getId());
-				refreshTokenRepository.deleteAllByFamilyId(found.getFamilyId());
+				Long memberId = found.getMember().getId();
+				refreshTokenRepository.findMemberForUpdate(memberId);
+				refreshTokenRepository.deleteAllByMemberIdAndFamilyId(memberId, found.getFamilyId());
 			});
 	}
 
