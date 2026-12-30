@@ -29,6 +29,7 @@ import com.linkproject.link.dto.LinkTagResponse;
 import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.entity.Link;
 import com.linkproject.link.event.LinkEnrichRequestedEvent;
+import com.linkproject.link.event.LinksTrashedEvent;
 import com.linkproject.link.exception.LinkErrorCode;
 import com.linkproject.link.repository.LinkRepository;
 import com.linkproject.link.util.UrlNormalizer;
@@ -160,6 +161,7 @@ public class LinkService {
 	public void moveToTrash(List<Link> links) {
 		LocalDateTime now = LocalDateTime.now();
 		links.forEach(link -> link.moveToTrash(now));
+		eventPublisher.publishEvent(new LinksTrashedEvent(links.stream().map(Link::getId).toList()));
 	}
 
 	/** 자동 보강이 읽을 링크 URL. 그사이 링크가 삭제되었으면 비어 있다. */
