@@ -13,6 +13,7 @@ import com.linkproject.tag.service.LinkTagService;
 
 import lombok.RequiredArgsConstructor;
 
+/** 링크의 읽음 상태와 리마인드 날짜를 바꾼다 (LINK-08, LINK-13). */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)

@@ -206,12 +206,14 @@ public class Link {
 		return readAt != null;
 	}
 
+	/** 읽음으로 바꾼다 (LINK-08). 이미 읽었으면 처음 읽은 시각을 그대로 둔다. */
 	public void markRead(LocalDateTime now) {
 		if (!isRead()) {
 			this.readAt = now;
 		}
 	}
 
+	/** 안 읽음으로 되돌린다 (LINK-08). 미열람 알림을 오늘부터 다시 센다 (NOTI-02). 이미 안 읽음이면 그대로 둔다. */
 	public void markUnread(LocalDate today) {
 		if (isRead()) {
 			this.readAt = null;
