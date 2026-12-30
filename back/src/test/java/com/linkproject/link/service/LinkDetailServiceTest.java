@@ -100,7 +100,7 @@ class LinkDetailServiceTest {
 		assertNotFound(() -> linkService.getLink(me.getId(), linkId));
 	}
 
-	/** 아직 기능이 없는 값(읽은 시각·마감일·보강 상태)을 SQL로 바꾸고, 다음 조회가 DB에서 다시 읽도록 비운다. */
+	/** 아직 기능이 없는 값(읽은 시각·마감일·미리보기 상태)을 SQL로 바꾸고, 다음 조회가 DB에서 다시 읽도록 비운다. */
 	private void execute(String sql, Object value) {
 		entityManager.flush();
 		entityManager.createNativeQuery(sql).setParameter("value", value).setParameter("id", linkId).executeUpdate();

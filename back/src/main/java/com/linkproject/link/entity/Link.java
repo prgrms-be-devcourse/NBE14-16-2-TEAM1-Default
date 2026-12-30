@@ -36,7 +36,7 @@ import lombok.NoArgsConstructor;
  *
  * <p>enum 컬럼은 Member와 같이 DB enum 타입이 아닌 VARCHAR로 저장해, 값을 추가해도 테이블을 바꾸지 않게 한다.
  *
- * <p>수정할 때는 바뀐 컬럼만 UPDATE한다 ({@code @DynamicUpdate}). 제목 수정·읽음·보강처럼 같은 링크를 동시에 고쳐도
+ * <p>수정할 때는 바뀐 컬럼만 UPDATE한다 ({@code @DynamicUpdate}). 제목 수정·읽음·미리보기처럼 같은 링크를 동시에 고쳐도
  * 다른 요청이 바꾼 컬럼을 이전 값으로 덮어쓰지 않는다.
  */
 @Entity
@@ -125,7 +125,7 @@ public class Link {
 	@Column(name = "thumbnail_url", length = URL_MAX_LENGTH)
 	private String thumbnailUrl;
 
-	/** 페이지에서 제목을 가져오는 상태 */
+	/** 페이지에서 제목·설명·썸네일을 가져오는 상태 */
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	@Column(name = "preview_status", nullable = false, length = 10)
@@ -160,7 +160,7 @@ public class Link {
 	}
 
 	/**
-	 * 새 링크를 만든다. 보강 상태는 PENDING, 안 읽음, 즐겨찾기 아님으로 시작한다.
+	 * 새 링크를 만든다. 미리보기 상태는 PENDING, 안 읽음, 즐겨찾기 아님으로 시작한다.
 	 *
 	 * @param member     링크를 저장하는 회원
 	 * @param collection 링크를 담을 서랍 (CollectionService.getMyCollection·getDefaultCollection으로 받은 내 서랍)
@@ -249,9 +249,8 @@ public class Link {
 		if (autoTitle) {
 			this.title = titleOrUrl(null, this.url);
 		}
-		this.description = null;
-		this.thumbnailUrl = null;
-		resetEnrichment();
+		clearPreview();
+		this.previewStatus = PreviewStatus.PENDING;
 		touch();
 	}
 
@@ -260,41 +259,53 @@ public class Link {
 		this.updatedAt = LocalDateTime.now();
 	}
 
-	/** 보강 상태를 PENDING으로 되돌린다. URL을 바꿀 때 쓴다. */
-	public void resetEnrichment() {
-		this.previewStatus = PreviewStatus.PENDING;
-	}
-
 	/**
-	 * 자동 보강 성공. 상태를 DONE으로 바꾼다.
-	 * 제목은 사용자가 비워 둬서 URL이 제목인 경우에만 바꾼다. 사용자가 넣은 제목은 덮어쓰지 않는다.
+	 * 원문의 제목·설명·썸네일을 저장하고 상태를 DONE으로 바꾼다 (LINK-14). 수정일은 바꾸지 않는다.
+	 * 원문에 없는 값은 null로 받는다.
 	 *
-	 * @param newTitle 페이지 제목. 없으면 null이나 빈 문자열
+	 * @param newTitle        자동 제목일 때만 앞 100자를 저장한다. 직접 입력한 제목은 덮어쓰지 않는다
+	 * @param newDescription  앞 300자를 저장한다
+	 * @param newThumbnailUrl 2,048자를 넘으면 저장하지 않는다. 잘린 주소로는 그림을 열 수 없다
 	 */
-	public void completeEnrichment(String newTitle) {
-		if (newTitle != null && !newTitle.isBlank() && autoTitle) {
+	public void completePreview(String newTitle, String newDescription, String newThumbnailUrl) {
+		if (autoTitle && !isBlank(newTitle)) {
 			this.title = cut(newTitle.strip(), TITLE_MAX_LENGTH);
 		}
+		this.description = isBlank(newDescription) ? null : cut(newDescription.strip(), DESCRIPTION_MAX_LENGTH);
+		this.thumbnailUrl = isBlank(newThumbnailUrl) || newThumbnailUrl.length() > URL_MAX_LENGTH
+			? null
+			: newThumbnailUrl;
 		this.previewStatus = PreviewStatus.DONE;
 	}
 
-	/** 자동 보강 실패. 링크는 그대로 두고 상태만 남긴다. */
-	public void failEnrichment() {
+	/** 원문을 가져오지 못했다. 링크는 그대로 두고, 이전 URL의 설명·썸네일이 남지 않게 비운다. */
+	public void failPreview() {
+		clearPreview();
 		this.previewStatus = PreviewStatus.FAILED;
+	}
+
+	private void clearPreview() {
+		this.description = null;
+		this.thumbnailUrl = null;
 	}
 
 	private static boolean isBlank(String text) {
 		return text == null || text.isBlank();
 	}
 
+	/** 앞 maxLength자만 남긴다. 이모지처럼 두 칸을 쓰는 글자의 가운데에서 잘리면 그 글자는 뺀다. */
 	private static String cut(String value, int maxLength) {
-		return value.length() > maxLength ? value.substring(0, maxLength) : value;
+		if (value.length() <= maxLength) {
+			return value;
+		}
+		int end = Character.isHighSurrogate(value.charAt(maxLength - 1)) ? maxLength - 1 : maxLength;
+		return value.substring(0, end);
 	}
 
 	private static String titleOrUrl(String title, String url) {
 		if (title != null && !title.isBlank()) {
 			return title.strip();
 		}
-		return url.length() > TITLE_MAX_LENGTH ? url.substring(0, TITLE_MAX_LENGTH) : url;
+		return cut(url, TITLE_MAX_LENGTH);
 	}
 }

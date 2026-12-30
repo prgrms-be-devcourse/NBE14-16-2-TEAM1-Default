@@ -1,4 +1,4 @@
-package com.linkproject.ai.fetch;
+package com.linkproject.link.preview;
 
 import java.net.IDN;
 import java.net.URI;

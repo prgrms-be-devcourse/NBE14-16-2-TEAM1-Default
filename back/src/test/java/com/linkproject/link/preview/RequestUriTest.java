@@ -1,4 +1,4 @@
-package com.linkproject.ai.fetch;
+package com.linkproject.link.preview;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
