@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,10 +12,17 @@ import org.springframework.data.repository.query.Param;
 import com.linkproject.reminder.entity.Notification;
 import com.linkproject.reminder.entity.NotificationType;
 
+import jakarta.persistence.LockModeType;
+
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
-	@Query("select distinct nl.notification.id from NotificationLink nl where nl.link.id in :linkIds")
-	List<Long> findIdsByLinkIds(@Param("linkIds") Collection<Long> linkIds);
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+		select n from Notification n
+		where exists (select 1 from NotificationLink nl where nl.notification = n and nl.link.id in :linkIds)
+		order by n.id
+		""")
+	List<Notification> findAllByLinkIdsForUpdate(@Param("linkIds") Collection<Long> linkIds);
 
 	@Modifying
 	@Query("""

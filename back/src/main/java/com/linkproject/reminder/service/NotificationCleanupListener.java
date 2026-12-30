@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.linkproject.link.event.LinksTrashedEvent;
+import com.linkproject.reminder.entity.Notification;
 import com.linkproject.reminder.entity.NotificationType;
 import com.linkproject.reminder.repository.NotificationLinkRepository;
 import com.linkproject.reminder.repository.NotificationRepository;
@@ -28,7 +29,9 @@ public class NotificationCleanupListener {
 	@EventListener
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void onLinksTrashed(LinksTrashedEvent event) {
-		List<Long> notificationIds = notificationRepository.findIdsByLinkIds(event.linkIds());
+		List<Long> notificationIds = notificationRepository.findAllByLinkIdsForUpdate(event.linkIds()).stream()
+			.map(Notification::getId)
+			.toList();
 		if (notificationIds.isEmpty()) {
 			return;
 		}

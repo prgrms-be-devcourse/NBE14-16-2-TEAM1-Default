@@ -6,6 +6,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
 import java.time.LocalDate;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.repository.CollectionRepository;
@@ -50,6 +57,9 @@ class NotificationCleanupTransactionTest {
 	@Autowired
 	private NotificationLinkRepository notificationLinkRepository;
 
+	@Autowired
+	private PlatformTransactionManager transactionManager;
+
 	private Member me;
 	private Collection collection;
 
@@ -69,6 +79,35 @@ class NotificationCleanupTransactionTest {
 	}
 
 	@Test
+	void 한_알림의_두_링크를_동시에_버려도_빈_알림이_남지_않는다() throws Exception {
+		Link first = saveLink();
+		Link second = saveLink();
+		notify(first, second);
+		CountDownLatch firstCleaned = new CountDownLatch(1);
+		CountDownLatch secondDone = new CountDownLatch(1);
+
+		try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+			Future<?> firstDelete = executor.submit(() ->
+				new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+					linkService.delete(me.getId(), first.getId());
+					firstCleaned.countDown();
+					await(secondDone);
+				}));
+			Future<?> secondDelete = executor.submit(() -> {
+				firstCleaned.await();
+				linkService.delete(me.getId(), second.getId());
+				secondDone.countDown();
+				return null;
+			});
+			firstDelete.get();
+			secondDelete.get();
+		}
+
+		assertThat(notificationLinkRepository.count()).isZero();
+		assertThat(notificationRepository.count()).isZero();
+	}
+
+	@Test
 	void 알림_정리가_실패하면_링크도_버려지지_않는다() {
 		Link link = saveLink();
 		notify(link);
@@ -80,6 +119,14 @@ class NotificationCleanupTransactionTest {
 		assertThat(linkRepository.findById(link.getId()).orElseThrow().getDeletedAt()).isNull();
 		assertThat(notificationLinkRepository.count()).isEqualTo(1);
 		assertThat(notificationRepository.count()).isEqualTo(1);
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			latch.await(500, TimeUnit.MILLISECONDS);
+		} catch (InterruptedException exception) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	private Link saveLink() {
