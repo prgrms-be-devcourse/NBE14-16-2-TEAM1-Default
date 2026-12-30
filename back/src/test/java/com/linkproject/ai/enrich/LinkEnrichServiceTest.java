@@ -230,7 +230,7 @@ class LinkEnrichServiceTest {
 		awaitLink(linkId, found -> found.getPreviewStatus() == PreviewStatus.DONE);
 		when(pageFetcher.fetch(NEW_URL)).thenReturn(PageFetchResult.success("Kotlin Docs", "새 본문"));
 
-		linkService.update(me.getId(), linkId, new LinkUpdateRequest(NEW_URL, null, null, null, null));
+		linkService.update(me.getId(), linkId, new LinkUpdateRequest(NEW_URL, null, null, null, null, null));
 
 		verify(pageFetcher, timeout(ASYNC_WAIT_MILLIS)).fetch(NEW_URL);
 		Link link = awaitLink(linkId, found -> found.getPreviewStatus() == PreviewStatus.DONE);
@@ -242,7 +242,7 @@ class LinkEnrichServiceTest {
 	void URL이_그대로면_다시_보강하지_않는다() {
 		Long linkId = linkService.create(me.getId(), new LinkCreateRequest(URL, null, null, null, null)).linkId();
 
-		linkService.update(me.getId(), linkId, new LinkUpdateRequest(URL, "새 제목", null, null, null));
+		linkService.update(me.getId(), linkId, new LinkUpdateRequest(URL, "새 제목", null, null, null, null));
 
 		verify(linkEnrichListener, times(1)).onEnrichRequested(any());
 		awaitLink(linkId, found -> found.getPreviewStatus() != PreviewStatus.PENDING);

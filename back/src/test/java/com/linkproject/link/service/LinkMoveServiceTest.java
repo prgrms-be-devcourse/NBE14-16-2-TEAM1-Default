@@ -97,7 +97,7 @@ class LinkMoveServiceTest {
 	}
 
 	private void move(Long collectionId) {
-		linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, null, null, collectionId, null));
+		linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, null, null, collectionId, null, null));
 	}
 
 	private void fill(Collection target, int count) {

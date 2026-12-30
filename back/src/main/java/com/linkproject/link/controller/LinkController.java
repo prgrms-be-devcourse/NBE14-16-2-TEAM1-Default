@@ -69,7 +69,7 @@ public class LinkController {
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 
-	@Operation(summary = "링크 수정 (LINK-04, LINK-06)",
+	@Operation(summary = "링크 수정 (LINK-04, LINK-06, LINK-09)",
 		description = "보낸 값만 바꾼다. 제목을 빈 값으로 보내면 URL이 제목이 되고, 메모를 빈 값으로 보내면 메모를 지운다. "
 			+ "URL이 바뀌면 보강을 다시 한다. collectionId를 보내면 그 서랍으로 옮긴다. "
 			+ "태그는 보낸 목록으로 교체하고 []이면 모두 뗀다.")

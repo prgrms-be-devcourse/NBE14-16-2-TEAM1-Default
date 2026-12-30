@@ -95,7 +95,7 @@ public class LinkService {
 
 	/**
 	 * 링크 수정 (LINK-04). 보낸 값만 바꾸고, 없거나 남의 링크면 40430, 없거나 남의 태그가 있으면 40480.
-	 * 태그만 바꾸면 수정일은 그대로다.
+	 * 태그나 즐겨찾기만 바꾸면 수정일은 그대로다.
 	 * URL이 바뀌면 보강을 처음부터 다시 한다 (커밋 뒤 자동 보강 이벤트 발행).
 	 * 서랍을 옮길 때(LINK-06) 내 서랍이 아니면 40420, 가득 찼으면 40932이고 다른 값도 바뀌지 않는다.
 	 */
@@ -114,6 +114,9 @@ public class LinkService {
 		}
 		if (request.memo() != null) {
 			link.changeMemo(request.memo());
+		}
+		if (request.favorite() != null) {
+			link.changeFavorite(request.favorite());
 		}
 		if (request.tagIds() != null) {
 			linkTagService.replaceTags(link, request.tagIds());
