@@ -221,6 +221,11 @@ public class Link {
 		}
 	}
 
+	/** 리마인드 날짜를 바꾼다 (LINK-13). null이면 해제한다. 수정일은 바꾸지 않는다. */
+	public void changeRemindDate(LocalDate newRemindDate) {
+		this.remindDate = newRemindDate;
+	}
+
 	/** 제목을 바꾼다. 빈 값이면 URL 앞 100자로 채우고 자동 제목으로 표시한다 (LINK-04). */
 	public void changeTitle(String newTitle) {
 		String value = titleOrUrl(newTitle, url);

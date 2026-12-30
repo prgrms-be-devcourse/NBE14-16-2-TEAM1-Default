@@ -31,4 +31,11 @@ public class ReminderService {
 		}
 		return LinkDetailResponse.from(link, linkTagService.getTags(link));
 	}
+
+	@Transactional
+	public LinkDetailResponse changeRemindDate(Long memberId, Long linkId, LocalDate remindDate) {
+		Link link = linkService.findMyLink(memberId, linkId);
+		link.changeRemindDate(remindDate);
+		return LinkDetailResponse.from(link, linkTagService.getTags(link));
+	}
 }
