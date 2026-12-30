@@ -192,13 +192,13 @@ public class LinkService {
 	 * 정렬 값이 같은 링크(같은 제목·같은 생성 시각)의 순서를 id로 고정한다.
 	 * 그래야 페이지를 넘길 때 같은 링크가 겹치거나 빠지지 않는다. 방향은 첫 정렬과 같게 한다.
 	 */
-	private Pageable withIdTieBreaker(Pageable pageable) {
+	Pageable withIdTieBreaker(Pageable pageable) {
 		Sort sort = pageable.getSort().isSorted() ? pageable.getSort() : Sort.by(Sort.Direction.DESC, "createdAt");
 		Sort.Direction direction = sort.iterator().next().getDirection();
 		return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort.and(Sort.by(direction, "id")));
 	}
 
-	private void validateSort(Sort sort) {
+	void validateSort(Sort sort) {
 		if (sort.stream().count() > 1) {
 			throw new BusinessException(CommonErrorCode.INVALID_INPUT, INVALID_SORT);
 		}
