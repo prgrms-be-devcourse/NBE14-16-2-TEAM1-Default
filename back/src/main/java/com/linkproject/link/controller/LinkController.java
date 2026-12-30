@@ -29,7 +29,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-@Tag(name = "Link", description = "링크 추가·조회·수정·삭제")
+@Tag(name = "Link", description = "링크 추가·조회·검색·수정·삭제")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/links")
