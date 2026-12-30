@@ -79,8 +79,30 @@ class LinkSearchServiceTest {
 	}
 
 	@Test
+	void 태그_이름에서도_찾는다() {
+		Tag tag = tagRepository.save(Tag.create(me, "Spring", Color.GRAY));
+		saveWithTags("인증 정리", List.of(tag.getId()));
+		save("https://b.com", "자바", null);
+
+		assertThat(titles(keyword("spr"))).containsExactly("인증 정리");
+	}
+
+	@Test
+	void 여러_태그가_검색어와_맞아도_링크는_한_번만_나온다() {
+		Tag spring = tagRepository.save(Tag.create(me, "스프링", Color.GRAY));
+		Tag security = tagRepository.save(Tag.create(me, "스프링 시큐리티", Color.GRAY));
+		saveWithTags("인증 정리", List.of(spring.getId(), security.getId()));
+
+		PageResponse<LinkSummary> page = search(keyword("스프링"), LATEST);
+
+		assertThat(page.items()).hasSize(1);
+		assertThat(page.totalElements()).isEqualTo(1);
+	}
+
+	@Test
 	void 띄어_쓴_단어가_서로_다른_곳에_있어도_모두_있으면_찾는다() {
-		save("https://a.com", "스프링 시큐리티 로그인", "인증");
+		Tag tag = tagRepository.save(Tag.create(me, "인증", Color.GRAY));
+		saveWithTags("스프링 시큐리티 로그인", List.of(tag.getId()));
 		save("https://b.com", "스프링 정리", null);
 
 		assertThat(titles(keyword("인증 스프링"))).containsExactly("스프링 시큐리티 로그인");
@@ -97,13 +119,15 @@ class LinkSearchServiceTest {
 
 	@Test
 	void 띄어쓰기가_달라도_찾는다() {
+		Tag tag = tagRepository.save(Tag.create(me, "예외 처리", Color.GRAY));
+		saveWithTags("태그", List.of(tag.getId()));
 		save("https://b.com", "예외 처리 전략", null);
 		save("https://c.com", "메모", "예외 처리 참고");
 		save("https://d.com", "예외처리", null);
 		save("https://e.com", "예외", null);
 
-		assertThat(titles(keyword("예외처리"))).containsExactlyInAnyOrder("예외 처리 전략", "메모", "예외처리");
-		assertThat(titles(keyword("예외 처리"))).containsExactlyInAnyOrder("예외 처리 전략", "메모", "예외처리");
+		assertThat(titles(keyword("예외처리"))).containsExactlyInAnyOrder("태그", "예외 처리 전략", "메모", "예외처리");
+		assertThat(titles(keyword("예외 처리"))).containsExactlyInAnyOrder("태그", "예외 처리 전략", "메모", "예외처리");
 	}
 
 	@Test

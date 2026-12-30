@@ -19,6 +19,7 @@ import com.linkproject.link.entity.Link;
 import com.linkproject.link.repository.LinkRepository;
 import com.linkproject.link.repository.LinkSpecs;
 import com.linkproject.tag.service.LinkTagService;
+import com.linkproject.tag.service.TagService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -31,13 +32,14 @@ public class LinkSearchService {
 	private final LinkService linkService;
 	private final CollectionService collectionService;
 	private final LinkTagService linkTagService;
+	private final TagService tagService;
 
 	public PageResponse<LinkSummary> search(Long memberId, LinkSearchRequest request, Pageable pageable) {
 		if (request.collectionId() != null) {
 			collectionService.getMyCollection(memberId, request.collectionId());
 		}
 		linkService.validateSort(pageable.getSort());
-		List<Specification<Link>> filters = filters(request);
+		List<Specification<Link>> filters = filters(memberId, request);
 		if (filters.isEmpty()) {
 			return PageResponse.from(Page.empty(pageable));
 		}
@@ -50,10 +52,13 @@ public class LinkSearchService {
 			link -> LinkSummary.from(link, tags.getOrDefault(link.getId(), List.of())));
 	}
 
-	private List<Specification<Link>> filters(LinkSearchRequest request) {
+	private List<Specification<Link>> filters(Long memberId, LinkSearchRequest request) {
 		List<Specification<Link>> filters = new ArrayList<>();
+		Map<String, List<Long>> tagIdsByWord = tagService.getTagIdsByWord(memberId, request.words());
 		for (String word : request.words()) {
-			filters.add(LinkSpecs.word(word));
+			Specification<Link> inLink = LinkSpecs.word(word);
+			List<Long> tagIds = tagIdsByWord.get(word);
+			filters.add(tagIds.isEmpty() ? inLink : inLink.or(LinkSpecs.hasAnyTag(tagIds)));
 		}
 		if (request.collectionId() != null) {
 			filters.add(LinkSpecs.inCollection(request.collectionId()));

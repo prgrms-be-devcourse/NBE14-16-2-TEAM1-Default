@@ -9,7 +9,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 public record LinkSearchRequest(
-	@Schema(description = "제목, URL, 메모에서 찾을 말. 띄어 쓴 단어가 모두 있는 링크를 찾는다. "
+	@Schema(description = "제목, URL, 메모, 태그 이름에서 찾을 말. 띄어 쓴 단어가 모두 있는 링크를 찾는다. "
 		+ "앞의 10단어까지만 쓴다. 대소문자와 띄어쓰기 차이는 무시한다. 비우면 나머지 조건으로만 찾는다", example = "스프링 인증")
 	String keyword,
 

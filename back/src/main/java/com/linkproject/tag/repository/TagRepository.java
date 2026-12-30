@@ -30,6 +30,9 @@ public interface TagRepository extends JpaRepository<Tag, Long> {
 	@Query("select t from Tag t where t.id in :tagIds and t.member.id = :memberId")
 	List<Tag> findAllByIdsAndMemberId(@Param("tagIds") List<Long> tagIds, @Param("memberId") Long memberId);
 
+	@Query("select t from Tag t where t.member.id = :memberId")
+	List<Tag> findAllByMemberId(@Param("memberId") Long memberId);
+
 	/** 내 태그 중 같은 이름이 있는지. nameKey는 {@link Tag#toNameKey}로 만든 값이다. */
 	@Query("select count(t) > 0 from Tag t where t.member.id = :memberId and t.nameKey = :nameKey")
 	boolean existsByMemberIdAndNameKey(@Param("memberId") Long memberId, @Param("nameKey") String nameKey);
