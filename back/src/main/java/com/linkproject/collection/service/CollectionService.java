@@ -58,9 +58,7 @@ public class CollectionService {
 	 */
 	@Transactional
 	public CollectionDetailResponse create(Long memberId, CollectionCreateRequest request) {
-		Member member = collectionRepository.findDefaultByMemberIdForUpdate(memberId)
-				.orElseThrow(() -> noDefaultCollection(memberId))
-				.getMember();
+		Member member = getDefaultCollectionForUpdate(memberId).getMember();
 		if (collectionRepository.existsByMemberIdAndName(memberId, request.name())) {
 			throw new BusinessException(CollectionErrorCode.DUPLICATE_COLLECTION_NAME);
 		}
@@ -114,8 +112,7 @@ public class CollectionService {
 	 */
 	@Transactional
 	public CollectionDetailResponse update(Long memberId, Long collectionId, CollectionUpdateRequest request) {
-		collectionRepository.findDefaultByMemberIdForUpdate(memberId)
-				.orElseThrow(() -> noDefaultCollection(memberId));
+		getDefaultCollectionForUpdate(memberId);
 		Collection collection = getMyCollection(memberId, collectionId);
 		if (request.name() != null && !request.name().equals(collection.getName())) {
 			if (collectionRepository.existsByMemberIdAndName(memberId, request.name())) {
@@ -142,6 +139,13 @@ public class CollectionService {
 				.orElseThrow(() -> noDefaultCollection(memberId));
 	}
 
+	/** 회원의 기본 서랍을 잠그고 가져온다. 같은 회원의 서랍 생성·수정·삭제를 한 번에 하나씩 처리할 때 쓴다. */
+	@Transactional
+	public Collection getDefaultCollectionForUpdate(Long memberId) {
+		return collectionRepository.findDefaultByMemberIdForUpdate(memberId)
+				.orElseThrow(() -> noDefaultCollection(memberId));
+	}
+
 	private static IllegalStateException noDefaultCollection(Long memberId) {
 		return new IllegalStateException("기본 서랍이 없는 회원입니다. memberId=" + memberId);
 	}
@@ -152,7 +156,7 @@ public class CollectionService {
 				.orElseThrow(() -> new BusinessException(CollectionErrorCode.COLLECTION_NOT_FOUND));
 	}
 
-	/** 내 서랍을 잠그고 가져온다. 링크 개수 제한을 확인할 때만 쓴다. 없거나 남의 서랍이면 404로 처리한다. */
+	/** 내 서랍을 잠그고 가져온다. 링크 개수 제한을 확인하거나 서랍을 삭제할 때 쓴다. 없거나 남의 서랍이면 404로 처리한다. */
 	@Transactional
 	public Collection getMyCollectionForUpdate(Long memberId, Long collectionId) {
 		return collectionRepository.findByIdAndMemberIdForUpdate(collectionId, memberId)
