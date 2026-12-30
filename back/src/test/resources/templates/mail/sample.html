@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{mail/layout :: layout(~{::content}, ~{::footer})}">
+<th:block th:fragment="content">
+  <th:block th:replace="~{mail/components :: title(${title})}"></th:block>
+  <th:block th:replace="~{mail/components :: code(${code})}"></th:block>
+  <th:block th:replace="~{mail/components :: description('설명 문구')}"></th:block>
+  <th:block th:replace="~{mail/components :: button('버튼 문구', ${url})}"></th:block>
+</th:block>
+<th:block th:fragment="footer">맨 아래 안내</th:block>
+</html>

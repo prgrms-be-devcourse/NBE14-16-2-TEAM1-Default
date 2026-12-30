@@ -2,24 +2,30 @@ package com.linkproject.collection.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.linkproject.collection.dto.CollectionCreateRequest;
+import com.linkproject.collection.dto.CollectionDeleteResponse;
 import com.linkproject.collection.dto.CollectionDetailResponse;
 import com.linkproject.collection.dto.CollectionListResponse;
 import com.linkproject.collection.dto.CollectionUpdateRequest;
+import com.linkproject.collection.dto.LinkAction;
+import com.linkproject.collection.service.CollectionDeleteService;
 import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.response.ApiResponse;
 import com.linkproject.global.security.AuthMember;
 import com.linkproject.global.security.LoginMember;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,6 +40,7 @@ import lombok.RequiredArgsConstructor;
 public class CollectionController {
 
 	private final CollectionService collectionService;
+	private final CollectionDeleteService collectionDeleteService;
 
 	@Operation(summary = "서랍 만들기 (COL-01)",
 			description = "이름은 앞뒤 공백을 지운 뒤 1~20자, 대소문자를 구분한다. 내 서랍 중 같은 이름이 있으면 409. "
@@ -98,5 +105,33 @@ public class CollectionController {
 	public ResponseEntity<ApiResponse<CollectionDetailResponse>> update(@LoginMember AuthMember member,
 			@PathVariable Long collectionId, @Valid @RequestBody CollectionUpdateRequest request) {
 		return ResponseEntity.ok(ApiResponse.ok(collectionService.update(member.memberId(), collectionId, request)));
+	}
+
+	@Operation(summary = "서랍 삭제 (COL-05)",
+			description = "안의 링크는 휴지통이나 미분류로 보낸다. 이미 휴지통에 있던 링크도 미분류 소속으로 바뀌어, 복구하면 미분류로 돌아간다. "
+					+ "하나라도 실패하면 아무것도 바뀌지 않는다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "삭제 성공",
+			useReturnTypeSchema = true)
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "미분류 서랍, 처리 방법이 없거나 잘못됨",
+			content = @Content(mediaType = "application/json", examples = {
+				@ExampleObject(name = "미분류 서랍",
+					value = "{\"code\":40020,\"message\":\"미분류 서랍은 삭제할 수 없습니다.\",\"content\":null}"),
+				@ExampleObject(name = "링크가 있는데 처리 방법이 없음",
+					value = "{\"code\":40021,\"message\":\"서랍 안의 링크를 어떻게 처리할지 선택해야 합니다.\",\"content\":null}"),
+				@ExampleObject(name = "없는 처리 방법",
+					value = "{\"code\":40001,\"message\":\"요청 값의 타입이 올바르지 않습니다.\",\"content\":null}")}))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없거나 남의 서랍",
+			content = @Content(mediaType = "application/json", examples = @ExampleObject(
+				value = "{\"code\":40420,\"message\":\"서랍을 찾을 수 없습니다.\",\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "옮기면 미분류가 500개를 넘음",
+			content = @Content(mediaType = "application/json", examples = @ExampleObject(
+				value = "{\"code\":40932,\"message\":\"서랍에 담을 수 있는 링크 수를 넘었습니다.\",\"content\":null}")))
+	@DeleteMapping("/{collectionId}")
+	public ResponseEntity<ApiResponse<CollectionDeleteResponse>> delete(@LoginMember AuthMember member,
+			@PathVariable Long collectionId,
+			@Parameter(description = "안의 링크 처리 방법. DELETE: 휴지통으로, MOVE: 미분류로. 링크가 없으면 비워도 된다")
+			@RequestParam(required = false) LinkAction linkAction) {
+		return ResponseEntity.ok(ApiResponse.ok(
+				collectionDeleteService.delete(member.memberId(), collectionId, linkAction)));
 	}
 }
