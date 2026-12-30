@@ -1,5 +1,6 @@
 package com.linkproject.collection.controller;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -24,7 +25,7 @@ import com.linkproject.global.support.TestMembers;
 
 import com.jayway.jsonpath.JsonPath;
 
-/** 이슈 #20·#21·#94: /api/collections 생성·목록·상세·수정의 응답 형식과 입력값·없는 서랍·중복·미인증 에러 응답. */
+/** 이슈 #20·#21·#23·#94: /api/collections 생성·목록·상세·수정·삭제의 응답 형식과 입력값·없는 서랍·중복·미인증 에러 응답. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -211,6 +212,53 @@ class CollectionControllerTest {
 						.content("{\"name\": \"백엔드\"}"))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value(40100));
+	}
+
+	@Test
+	void 서랍을_지우면_지운_서랍과_옮긴_링크_수를_돌려준다() throws Exception {
+		Long collectionId = createAndGetId("개발 공부");
+		addLink(collectionId);
+
+		mockMvc.perform(delete("/api/collections/{collectionId}", collectionId).param("linkAction", "MOVE").with(login))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.code").value(200))
+				.andExpect(jsonPath("$.content.deletedCollectionId").value(collectionId))
+				.andExpect(jsonPath("$.content.linkCount").value(1));
+		mockMvc.perform(delete("/api/collections/{collectionId}", collectionId).with(login))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value(40420));
+	}
+
+	@Test
+	void 미분류를_지우거나_링크_처리_방법이_없거나_잘못되면_400이다() throws Exception {
+		Long collectionId = createAndGetId("개발 공부");
+		addLink(collectionId);
+		String list = mockMvc.perform(get("/api/collections").with(login)).andReturn().getResponse().getContentAsString();
+		Long defaultId = JsonPath.parse(list).read("$.content.items[0].collectionId", Long.class);
+
+		mockMvc.perform(delete("/api/collections/{collectionId}", defaultId).param("linkAction", "MOVE").with(login))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value(40020));
+		mockMvc.perform(delete("/api/collections/{collectionId}", collectionId).with(login))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value(40021));
+		mockMvc.perform(delete("/api/collections/{collectionId}", collectionId).param("linkAction", "KEEP").with(login))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value(40001));
+	}
+
+	@Test
+	void 토큰_없이_서랍을_지우면_401이다() throws Exception {
+		mockMvc.perform(delete("/api/collections/1"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value(40100));
+	}
+
+	private void addLink(Long collectionId) throws Exception {
+		mockMvc.perform(post("/api/links").with(login)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"url\": \"https://spring.io/blog\", \"collectionId\": " + collectionId + "}"))
+				.andExpect(status().isCreated());
 	}
 
 	private Long createAndGetId(String name) throws Exception {

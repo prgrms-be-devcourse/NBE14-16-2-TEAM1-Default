@@ -14,8 +14,12 @@ import com.linkproject.link.entity.Link;
 /** 서랍·회원 조건은 collection.id·member.id로 건다 (서랍·회원을 조회하지 않고 FK 컬럼만 비교한다). */
 public interface LinkRepository extends JpaRepository<Link, Long> {
 
-	/** 내 링크 하나 조회. 남의 링크나 없는 링크는 빈 값 (호출하는 쪽에서 LINK_NOT_FOUND로 바꾼다). */
-	@Query("select l from Link l where l.id = :linkId and l.member.id = :memberId and l.deletedAt is null")
+	/**
+	 * 내 링크 하나 조회. 남의 링크나 없는 링크는 빈 값 (호출하는 쪽에서 LINK_NOT_FOUND로 바꾼다).
+	 * 서랍 이름을 응답에 담으므로 collection을 함께 가져온다. 따로 읽으면 그 사이 서랍이 지워졌을 때 서버 오류가 난다.
+	 */
+	@Query("select l from Link l join fetch l.collection "
+		+ "where l.id = :linkId and l.member.id = :memberId and l.deletedAt is null")
 	Optional<Link> findByIdAndMemberId(@Param("linkId") Long linkId, @Param("memberId") Long memberId);
 
 	/**
