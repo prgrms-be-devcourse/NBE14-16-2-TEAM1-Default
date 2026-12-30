@@ -89,7 +89,7 @@ class CollectionDeleteConcurrencyTest {
 			List<Boolean> results = runTogether(List.of(
 					() -> succeeds(() -> collectionDeleteService.delete(me.getId(), collectionId, linkAction)),
 					() -> succeeds(() -> linkService.update(me.getId(), moving,
-							new LinkUpdateRequest(null, null, null, collectionId, null))),
+							new LinkUpdateRequest(null, null, null, collectionId, null, null))),
 					() -> succeeds(() -> trashService.restore(me.getId(), List.of(trashed)))));
 
 			assertThat(results.getFirst()).isTrue();
@@ -111,7 +111,7 @@ class CollectionDeleteConcurrencyTest {
 					() -> succeeds(() -> collectionDeleteService.delete(me.getId(), collectionId, LinkAction.MOVE)),
 					() -> succeeds(() -> repeat(() -> linkService.getLink(me.getId(), linkId))),
 					() -> succeeds(() -> repeat(() -> linkService.update(me.getId(), linkId,
-							new LinkUpdateRequest(null, null, "메모", null, null))))))).containsOnly(true);
+							new LinkUpdateRequest(null, null, "메모", null, null, null))))))).containsOnly(true);
 		}
 	}
 
