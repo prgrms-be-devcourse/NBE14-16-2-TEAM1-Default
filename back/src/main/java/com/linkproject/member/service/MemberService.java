@@ -96,12 +96,15 @@ public class MemberService {
 		return MemberResponse.from(getMember(memberId));
 	}
 
-	/** 내 정보 수정 (USER-02). 보낸 값만 바꾼다. 닉네임은 중복을 허용하고 비밀번호를 묻지 않는다. */
+	/** 내 정보 수정 (USER-02, USER-08). 보낸 값만 바꾼다. 닉네임은 중복을 허용하고 비밀번호를 묻지 않는다. */
 	@Transactional
 	public MemberResponse updateMe(Long memberId, MemberUpdateRequest request) {
 		Member member = getMember(memberId);
 		if (request.nickname() != null) {
 			member.changeNickname(request.nickname());
+		}
+		if (request.emailNotificationEnabled() != null) {
+			member.changeEmailNotificationEnabled(request.emailNotificationEnabled());
 		}
 		return MemberResponse.from(member);
 	}

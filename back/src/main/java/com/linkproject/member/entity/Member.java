@@ -108,6 +108,10 @@ public class Member extends BaseTimeEntity {
 		this.nickname = nickname;
 	}
 
+	public void changeEmailNotificationEnabled(boolean enabled) {
+		this.emailNotificationEnabled = enabled;
+	}
+
 	/** 비밀번호는 {@link #create}와 같이 해시한 값을 넘긴다. */
 	public void changePassword(String encodedPassword) {
 		this.password = encodedPassword;

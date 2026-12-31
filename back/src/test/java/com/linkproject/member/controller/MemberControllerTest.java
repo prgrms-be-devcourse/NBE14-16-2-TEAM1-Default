@@ -136,6 +136,25 @@ class MemberControllerTest {
 			.andExpect(jsonPath("$.content.nickname").value("토마토"));
 	}
 
+	@Test
+	void 이메일_알림을_끄고_다시_켠다() throws Exception {
+		for (boolean enabled : new boolean[] {false, true}) {
+			patchMe("{\"emailNotificationEnabled\":" + enabled + "}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.emailNotificationEnabled").value(enabled))
+				.andExpect(jsonPath("$.content.nickname").value("토마토"));
+		}
+	}
+
+	@Test
+	void 이메일_알림을_보내지_않으면_꺼_둔_그대로다() throws Exception {
+		patchMe("{\"emailNotificationEnabled\":false}");
+
+		patchMe("{\"nickname\":\"방울토마토\"}")
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content.emailNotificationEnabled").value(false));
+	}
+
 	private ResultActions changePassword(Member target, String currentPassword, String newPassword) throws Exception {
 		return mockMvc.perform(put(ME + "/password").with(testMembers.loginAs(target))
 			.contentType(MediaType.APPLICATION_JSON)

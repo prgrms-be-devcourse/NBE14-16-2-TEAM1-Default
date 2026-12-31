@@ -37,7 +37,7 @@ public class SpringDocConfig {
 	/** 화면에 나오는 순서. Controller의 {@code @Tag(name = ...)}은 이 이름을 그대로 쓴다. */
 	private static final List<Tag> TAGS = List.of(
 		tag("Auth", "회원가입·로그인·토큰 재발급·로그아웃"),
-		tag("Member", "내 정보·비밀번호 변경·탈퇴"),
+		tag("Member", "내 정보·이메일 알림 설정·비밀번호 변경·탈퇴"),
 		tag("Collection", "서랍 생성·조회·수정·삭제"),
 		tag("Link", "링크 추가·조회·검색·수정·삭제"),
 		tag("Reminder", "읽음·마감일·알림"),
