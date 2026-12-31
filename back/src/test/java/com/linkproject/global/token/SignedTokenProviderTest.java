@@ -53,11 +53,13 @@ class SignedTokenProviderTest {
 	}
 
 	@Test
-	void 수신_거부_토큰은_만료되지_않는다() {
+	void 수신_거부_토큰은_30일이_지나면_거부한다() {
 		String token = provider.create(SignedTokenPurpose.UNSUBSCRIBE, 7L);
+		Instant expiration = NOW.plus(Duration.ofDays(30));
 
-		assertThat(providerAt(NOW.plus(Duration.ofDays(3650))).getMemberId(SignedTokenPurpose.UNSUBSCRIBE, token))
+		assertThat(providerAt(expiration.minusSeconds(1)).getMemberId(SignedTokenPurpose.UNSUBSCRIBE, token))
 			.contains(7L);
+		assertThat(providerAt(expiration.plusSeconds(1)).getMemberId(SignedTokenPurpose.UNSUBSCRIBE, token)).isEmpty();
 	}
 
 	@Test
