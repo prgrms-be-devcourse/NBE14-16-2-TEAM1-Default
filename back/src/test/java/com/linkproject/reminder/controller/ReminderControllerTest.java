@@ -1,9 +1,11 @@
 package com.linkproject.reminder.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -71,8 +73,69 @@ class ReminderControllerTest {
 			.andExpect(jsonPath("$.content.fieldErrors[0].field").value("read"));
 	}
 
+	@Test
+	void 내일을_리마인드_날짜로_지정하면_200과_바뀐_링크_상세를_돌려준다() throws Exception {
+		LocalDate tomorrow = LocalDate.now().plusDays(1);
+
+		changeRemindDate("{\"remindDate\": \"" + tomorrow + "\"}")
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200))
+			.andExpect(jsonPath("$.content.linkId").value(linkId))
+			.andExpect(jsonPath("$.content.remindDate").value(tomorrow.toString()))
+			.andExpect(jsonPath("$.content.tags[0].name").value("Spring"));
+	}
+
+	@Test
+	void 리마인드_날짜를_null로_보내면_해제한다() throws Exception {
+		changeRemindDate("{\"remindDate\": \"" + LocalDate.now().plusDays(1) + "\"}");
+
+		changeRemindDate("{\"remindDate\": null}")
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content.remindDate").isEmpty());
+	}
+
+	@Test
+	void 오늘을_리마인드_날짜로_지정하면_400이다() throws Exception {
+		changeRemindDate("{\"remindDate\": \"" + LocalDate.now() + "\"}")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40000))
+			.andExpect(jsonPath("$.content.fieldErrors[0].field").value("remindDate"));
+	}
+
+	@Test
+	void 리마인드_날짜_항목이_없으면_400이고_정해_둔_날짜가_남는다() throws Exception {
+		LocalDate tomorrow = LocalDate.now().plusDays(1);
+		changeRemindDate("{\"remindDate\": \"" + tomorrow + "\"}");
+
+		changeRemindDate("{\"remind\": \"" + tomorrow.plusDays(1) + "\"}")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001));
+
+		assertThat(linkService.getLink(me.getId(), linkId).remindDate()).isEqualTo(tomorrow);
+	}
+
+	@Test
+	void 리마인드_날짜를_빈_문자열로_보내면_400이고_정해_둔_날짜가_남는다() throws Exception {
+		LocalDate tomorrow = LocalDate.now().plusDays(1);
+		changeRemindDate("{\"remindDate\": \"" + tomorrow + "\"}");
+
+		changeRemindDate("{\"remindDate\": \"\"}")
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value(40001));
+
+		assertThat(linkService.getLink(me.getId(), linkId).remindDate()).isEqualTo(tomorrow);
+	}
+
 	private ResultActions changeReadStatus(String body) throws Exception {
-		return mockMvc.perform(put("/api/links/{linkId}/read-status", linkId)
+		return changeReminder("read-status", body);
+	}
+
+	private ResultActions changeRemindDate(String body) throws Exception {
+		return changeReminder("remind-date", body);
+	}
+
+	private ResultActions changeReminder(String path, String body) throws Exception {
+		return mockMvc.perform(put("/api/links/{linkId}/" + path, linkId)
 			.with(testMembers.loginAs(me))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(body));

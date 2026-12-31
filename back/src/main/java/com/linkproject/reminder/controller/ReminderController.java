@@ -12,6 +12,7 @@ import com.linkproject.global.security.AuthMember;
 import com.linkproject.global.security.LoginMember;
 import com.linkproject.link.dto.LinkDetailResponse;
 import com.linkproject.reminder.dto.ReadStatusRequest;
+import com.linkproject.reminder.dto.RemindDateRequest;
 import com.linkproject.reminder.service.ReminderService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -44,6 +45,27 @@ public class ReminderController {
 	public ResponseEntity<ApiResponse<LinkDetailResponse>> changeReadStatus(@LoginMember AuthMember member,
 		@PathVariable Long linkId, @Valid @RequestBody ReadStatusRequest request) {
 		LinkDetailResponse response = reminderService.changeReadStatus(member.memberId(), linkId, request.read());
+		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	@Operation(summary = "리마인드 날짜 지정·해제 (LINK-13)",
+		description = "내일부터 지정할 수 있다. null을 보내면 해제하고, 이미 없어도 성공한다. 수정일은 바뀌지 않는다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "변경 성공")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "날짜가 잘못됐거나 없음",
+		content = @Content(mediaType = "application/json", examples = {
+			@ExampleObject(name = "40000 오늘이나 지난 날짜", value = """
+				{"code":40000,"message":"입력값이 올바르지 않습니다.",\
+				"content":{"fieldErrors":[{"field":"remindDate","reason":"내일 이후의 날짜를 입력해 주세요."}]}}"""),
+			@ExampleObject(name = "40001 remindDate가 없거나 날짜가 아님", value = """
+				{"code":40001,"message":"요청 값의 타입이 올바르지 않습니다.","content":null}""")
+		}))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "없거나 남의 링크",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40430,\"message\":\"링크를 찾을 수 없습니다.\",\"content\":null}")))
+	@PutMapping("/{linkId}/remind-date")
+	public ResponseEntity<ApiResponse<LinkDetailResponse>> changeRemindDate(@LoginMember AuthMember member,
+		@PathVariable Long linkId, @Valid @RequestBody RemindDateRequest request) {
+		LinkDetailResponse response = reminderService.changeRemindDate(member.memberId(), linkId, request.remindDate());
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 }

@@ -119,6 +119,46 @@ class ReminderServiceTest {
 		assertNotFound(() -> reminderService.changeReadStatus(me.getId(), linkId, true));
 	}
 
+	@Test
+	void 리마인드_날짜를_지정하고_바꾸고_해제해도_수정일은_그대로다() {
+		LocalDate tomorrow = LocalDate.now().plusDays(1);
+		givenNotifiedLink(null);
+
+		reminderService.changeRemindDate(me.getId(), linkId, tomorrow);
+		assertThat(reload().getRemindDate()).isEqualTo(tomorrow);
+
+		reminderService.changeRemindDate(me.getId(), linkId, tomorrow.plusDays(1));
+		assertThat(reload().getRemindDate()).isEqualTo(tomorrow.plusDays(1));
+
+		reminderService.changeRemindDate(me.getId(), linkId, null);
+		Link link = reload();
+		assertThat(link.getRemindDate()).isNull();
+		assertThat(link.getUpdatedAt()).isEqualTo(LONG_AGO);
+	}
+
+	@Test
+	void 리마인드_날짜가_없는_링크를_해제해도_성공한다() {
+		reminderService.changeRemindDate(me.getId(), linkId, null);
+
+		assertThat(reload().getRemindDate()).isNull();
+	}
+
+	@Test
+	void 남의_링크에_리마인드_날짜를_지정하면_404이고_바뀌지_않는다() {
+		Member other = testMembers.create();
+
+		assertNotFound(() -> reminderService.changeRemindDate(other.getId(), linkId, LocalDate.now().plusDays(1)));
+
+		assertThat(reload().getRemindDate()).isNull();
+	}
+
+	@Test
+	void 휴지통에_있는_링크에_리마인드_날짜를_지정하면_404다() {
+		linkService.delete(me.getId(), linkId);
+
+		assertNotFound(() -> reminderService.changeRemindDate(me.getId(), linkId, LocalDate.now().plusDays(1)));
+	}
+
 	private void givenNotifiedLink(LocalDateTime readAt) {
 		entityManager.flush();
 		entityManager.createQuery("""
