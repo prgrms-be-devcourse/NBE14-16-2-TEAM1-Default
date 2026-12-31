@@ -10,8 +10,8 @@ public enum SignedTokenPurpose {
 	/** 소셜 회원의 탈퇴 복구. {@code restoreToken} 쿠키로 전달한다. */
 	RESTORE(Duration.ofMinutes(10)),
 
-	/** 이메일 알림 수신 거부. 메일의 링크로 전달하며 만료되지 않는다. */
-	UNSUBSCRIBE(null);
+	/** 이메일 알림 수신 거부. 메일의 링크로 전달한다. 유효 시간은 탈퇴 유예 기간과 같다. */
+	UNSUBSCRIBE(Duration.ofDays(30));
 
 	private final Duration validity;
 
@@ -19,7 +19,6 @@ public enum SignedTokenPurpose {
 		this.validity = validity;
 	}
 
-	/** 유효 시간. null이면 만료되지 않는다. */
 	public Duration getValidity() {
 		return validity;
 	}

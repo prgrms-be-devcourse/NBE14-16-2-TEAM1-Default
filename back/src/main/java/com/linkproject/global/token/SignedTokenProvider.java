@@ -7,7 +7,6 @@ import java.util.Optional;
 
 import javax.crypto.SecretKey;
 
-import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 
@@ -40,14 +39,13 @@ public class SignedTokenProvider {
 	/** 용도에 정해진 유효 시간의 토큰을 만든다. */
 	public String create(SignedTokenPurpose purpose, Long memberId) {
 		Instant now = clock.instant();
-		JwtBuilder builder = Jwts.builder()
+		return Jwts.builder()
 			.claim(PURPOSE_CLAIM, purpose.name())
 			.claim(MEMBER_ID_CLAIM, memberId)
-			.issuedAt(Date.from(now));
-		if (purpose.getValidity() != null) {
-			builder.expiration(Date.from(now.plus(purpose.getValidity())));
-		}
-		return builder.signWith(key, Jwts.SIG.HS256).compact();
+			.issuedAt(Date.from(now))
+			.expiration(Date.from(now.plus(purpose.getValidity())))
+			.signWith(key, Jwts.SIG.HS256)
+			.compact();
 	}
 
 	/** 토큰의 회원 ID. 토큰이 없거나, 위조·만료됐거나, 용도가 다르면 비어 있다. */

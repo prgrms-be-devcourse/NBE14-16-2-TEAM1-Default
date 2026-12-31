@@ -10,12 +10,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.linkproject.auth.exception.AuthErrorCode;
 import com.linkproject.auth.policy.MemberStatusPolicy;
 import com.linkproject.auth.service.RefreshTokenService;
 import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.error.BusinessException;
 import com.linkproject.global.error.CommonErrorCode;
 import com.linkproject.global.error.FieldErrorsContent;
+import com.linkproject.global.token.SignedTokenProvider;
+import com.linkproject.global.token.SignedTokenPurpose;
 import com.linkproject.member.dto.MemberResponse;
 import com.linkproject.member.dto.MemberUpdateRequest;
 import com.linkproject.member.entity.Member;
@@ -27,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 회원 서비스. 권한 검사는 여기서 하고, 회원 정보를 바꾸는 메서드는 요청한 회원 ID를 받는다 (기능 명세 1장 설계 원칙).
+ * 로그인 없이 부르는 이메일 수신 거부만 회원 ID가 든 서명 토큰을 받는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -37,6 +41,7 @@ public class MemberService {
 	private final PasswordEncoder passwordEncoder;
 	private final CollectionService collectionService;
 	private final RefreshTokenService refreshTokenService;
+	private final SignedTokenProvider signedTokenProvider;
 
 	/**
 	 * 회원가입 (AUTH-01). 회원을 저장하고 같은 트랜잭션에서 기본 서랍 "미분류"를 만든 뒤 회원 ID를 돌려준다.
@@ -96,14 +101,25 @@ public class MemberService {
 		return MemberResponse.from(getMember(memberId));
 	}
 
-	/** 내 정보 수정 (USER-02). 보낸 값만 바꾼다. 닉네임은 중복을 허용하고 비밀번호를 묻지 않는다. */
+	/** 내 정보 수정 (USER-02, USER-08). 보낸 값만 바꾼다. 닉네임은 중복을 허용하고 비밀번호를 묻지 않는다. */
 	@Transactional
 	public MemberResponse updateMe(Long memberId, MemberUpdateRequest request) {
 		Member member = getMember(memberId);
 		if (request.nickname() != null) {
 			member.changeNickname(request.nickname());
 		}
+		if (request.emailNotificationEnabled() != null) {
+			member.changeEmailNotificationEnabled(request.emailNotificationEnabled());
+		}
 		return MemberResponse.from(member);
+	}
+
+	@Transactional
+	public void unsubscribeEmail(String token) {
+		Member member = signedTokenProvider.getMemberId(SignedTokenPurpose.UNSUBSCRIBE, token)
+			.flatMap(memberRepository::findById)
+			.orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_SIGNED_TOKEN));
+		member.changeEmailNotificationEnabled(false);
 	}
 
 	/**

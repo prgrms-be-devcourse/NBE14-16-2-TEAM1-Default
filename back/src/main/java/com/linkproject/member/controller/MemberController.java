@@ -28,7 +28,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /** 내 정보 API. 로그인한 회원 자신의 정보만 다룬다. */
-@Tag(name = "Member", description = "내 정보·비밀번호 변경·탈퇴")
+@Tag(name = "Member", description = "내 정보·이메일 알림 설정·비밀번호 변경·탈퇴")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/members/me")
@@ -44,8 +44,9 @@ public class MemberController {
 		return ResponseEntity.ok(ApiResponse.ok(memberService.getMe(member.memberId())));
 	}
 
-	@Operation(summary = "닉네임 수정 (USER-02)",
-		description = "보낸 값만 바꾼다. 닉네임은 2~10자의 한글·영문·숫자이고 다른 회원과 같아도 된다. 비밀번호를 묻지 않는다.")
+	@Operation(summary = "내 정보 수정 (USER-02, USER-08)",
+		description = "보낸 값만 바꾼다. 닉네임은 2~10자의 한글·영문·숫자이고 다른 회원과 같아도 된다. "
+			+ "이메일 알림은 꺼도 앱 알림과 인증번호 메일은 그대로다. 비밀번호를 묻지 않는다.")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "수정 성공",
 		useReturnTypeSchema = true)
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "닉네임 규칙에 맞지 않음",
