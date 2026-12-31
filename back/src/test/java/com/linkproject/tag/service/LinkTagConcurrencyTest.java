@@ -99,7 +99,7 @@ class LinkTagConcurrencyTest {
 		Long other = collectionRepository.save(Collection.create(me, "개발")).getId();
 
 		assertThatThrownBy(() -> linkService.update(me.getId(), linkId,
-			new LinkUpdateRequest(null, null, "새 메모", other, List.of(999_999L))))
+			new LinkUpdateRequest(null, null, "새 메모", other, List.of(999_999L), null)))
 			.isInstanceOfSatisfying(BusinessException.class, exception ->
 				assertThat(exception.getErrorCode()).isEqualTo(TagErrorCode.TAG_NOT_FOUND));
 
@@ -168,6 +168,6 @@ class LinkTagConcurrencyTest {
 	}
 
 	private void attach(Long linkId, Long tagId) {
-		linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, null, null, null, List.of(tagId)));
+		linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, null, null, null, List.of(tagId), null));
 	}
 }

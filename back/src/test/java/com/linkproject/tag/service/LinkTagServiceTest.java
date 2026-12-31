@@ -150,7 +150,7 @@ class LinkTagServiceTest {
 		Long collectionId = collectionService.create(me.getId(), new CollectionCreateRequest("개발", null)).collectionId();
 
 		LinkDetailResponse moved = linkService.update(me.getId(), linkId,
-			new LinkUpdateRequest(null, null, null, collectionId, List.of(java)));
+			new LinkUpdateRequest(null, null, null, collectionId, List.of(java), null));
 
 		assertThat(moved.collectionId()).isEqualTo(collectionId);
 		assertThat(moved.tags()).extracting(LinkTagResponse::tagId).containsExactly(java);
@@ -204,7 +204,7 @@ class LinkTagServiceTest {
 	}
 
 	private LinkDetailResponse update(Long linkId, List<Long> tagIds) {
-		return linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, null, null, null, tagIds));
+		return linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, null, null, null, tagIds, null));
 	}
 
 	private LinkTag findLinkTag(Long linkId, Long tagId) {

@@ -20,6 +20,7 @@ import jakarta.validation.constraints.Size;
  * @param memo 빈 값으로 보내면 메모를 지운다
  * @param collectionId 옮길 서랍 (LINK-06). 지금 서랍과 같으면 그대로 둔다
  * @param tagIds 보낸 목록으로 교체한다. 빈 목록이면 모두 뗀다. 중복을 빼고 최대 10개
+ * @param favorite 즐겨찾기 지정·해제 (LINK-09). 이미 같은 상태여도 성공한다
  */
 public record LinkUpdateRequest(
 	@Pattern(regexp = "(?s).*\\S.*", message = "URL을 입력해 주세요.")
@@ -36,7 +37,10 @@ public record LinkUpdateRequest(
 
 	@Schema(description = "태그 ID. 보낸 목록으로 교체하고 []이면 모두 뗀다. 중복을 빼고 최대 10개", example = "[3, 5]", nullable = true)
 	@Size(max = Tag.MAX_PER_LINK, message = "태그는 최대 10개까지 붙일 수 있습니다.")
-	List<@NotNull(message = "태그 ID를 입력해 주세요.") Long> tagIds
+	List<@NotNull(message = "태그 ID를 입력해 주세요.") Long> tagIds,
+
+	@Schema(description = "즐겨찾기 지정·해제. 이미 같은 상태여도 성공한다", example = "true", nullable = true)
+	Boolean favorite
 ) {
 
 	public LinkUpdateRequest {

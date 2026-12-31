@@ -142,7 +142,7 @@ class CollectionDeleteServiceTest {
 		Long active = save(study);
 		Long trashed = save(study);
 		for (Long linkId : List.of(active, trashed)) {
-			linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, null, null, null, List.of(tagId)));
+			linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, null, null, null, List.of(tagId), null));
 		}
 		entityManager.flush();
 		entityManager.createQuery("update Link l set l.readAt = :before, l.updatedAt = :before where l.id in :ids")

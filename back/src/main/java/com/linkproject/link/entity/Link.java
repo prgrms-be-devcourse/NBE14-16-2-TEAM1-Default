@@ -191,6 +191,11 @@ public class Link {
 		this.collection = newCollection;
 	}
 
+	/** 즐겨찾기를 지정하거나 해제한다 (LINK-09). 수정일은 바꾸지 않는다. */
+	public void changeFavorite(boolean newFavorite) {
+		this.favorite = newFavorite;
+	}
+
 	/** 휴지통으로 옮긴다 (LINK-05). 읽음·즐겨찾기·메모·리마인드 날짜·서랍은 그대로 둔다. */
 	public void moveToTrash(LocalDateTime now) {
 		this.deletedAt = now;

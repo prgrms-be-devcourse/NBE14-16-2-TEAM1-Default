@@ -157,10 +157,41 @@ class LinkUpdateServiceTest {
 	}
 
 	@Test
+	void 즐겨찾기를_지정하고_해제해도_나머지와_수정_시각은_그대로다() {
+		entityManager.flush();
+		entityManager.clear();
+		LinkDetailResponse before = linkService.getLink(me.getId(), linkId);
+
+		LinkDetailResponse on = updateFavorite(true);
+		assertThat(on.favorite()).isTrue();
+		assertThat(on.title()).isEqualTo(before.title());
+		assertThat(on.memo()).isEqualTo(before.memo());
+		assertThat(on.updatedAt()).isEqualTo(before.updatedAt());
+
+		LinkDetailResponse off = updateFavorite(false);
+		assertThat(off.favorite()).isFalse();
+		assertThat(off.updatedAt()).isEqualTo(before.updatedAt());
+	}
+
+	@Test
+	void 이미_같은_즐겨찾기_상태여도_성공한다() {
+		assertThat(updateFavorite(false).favorite()).isFalse();
+		updateFavorite(true);
+		assertThat(updateFavorite(true).favorite()).isTrue();
+	}
+
+	@Test
+	void 즐겨찾기를_보내지_않으면_그대로다() {
+		updateFavorite(true);
+
+		assertThat(update(null, "새 제목", null).favorite()).isTrue();
+	}
+
+	@Test
 	void 남의_링크면_링크를_찾을_수_없다() {
 		Member stranger = memberRepository.save(Member.create("other@test.com", "{bcrypt}hash", "남"));
 
-		assertErrorCode(() -> linkService.update(stranger.getId(), linkId, new LinkUpdateRequest(null, "제목", null, null, null)),
+		assertErrorCode(() -> linkService.update(stranger.getId(), linkId, new LinkUpdateRequest(null, "제목", null, null, null, null)),
 			LinkErrorCode.LINK_NOT_FOUND);
 	}
 
@@ -168,8 +199,15 @@ class LinkUpdateServiceTest {
 		return linkService.create(me.getId(), new LinkCreateRequest(url, title, memo, collection.getId(), null)).linkId();
 	}
 
+	private LinkDetailResponse updateFavorite(boolean favorite) {
+		linkService.update(me.getId(), linkId, new LinkUpdateRequest(null, null, null, null, null, favorite));
+		entityManager.flush();
+		entityManager.clear();
+		return linkService.getLink(me.getId(), linkId);
+	}
+
 	private LinkDetailResponse update(String url, String title, String memo) {
-		LinkDetailResponse response = linkService.update(me.getId(), linkId, new LinkUpdateRequest(url, title, memo, null, null));
+		LinkDetailResponse response = linkService.update(me.getId(), linkId, new LinkUpdateRequest(url, title, memo, null, null, null));
 		entityManager.flush();
 		return response;
 	}
