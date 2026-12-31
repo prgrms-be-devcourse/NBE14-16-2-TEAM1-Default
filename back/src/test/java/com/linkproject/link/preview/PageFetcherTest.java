@@ -71,6 +71,11 @@ class PageFetcherTest {
 		server.createContext("/bad-image", exchange -> html(exchange, 200, """
 				<html><head><meta property="og:image" content="javascript:alert(1)"></head></html>"""));
 		server.createContext("/no-title", exchange -> html(exchange, 200, "<html><body>제목 없음</body></html>"));
+		server.createContext("/empty-image", exchange -> html(exchange, 200, """
+				<html><head><meta property="og:image" content=" "></head></html>"""));
+		server.createContext("/second-image", exchange -> html(exchange, 200, """
+				<html><head><meta property="og:image" content=""><meta property="og:image" content="data:image/png,a">
+				<meta property="og:image" content="/images/og.png"></head></html>"""));
 		server.createContext("/redirect", exchange -> redirect(exchange, "/page"));
 		server.createContext("/to-raw", exchange -> redirect(exchange, "/page?q=a b|c"));
 		server.createContext("/to-ipv6-loopback", exchange -> redirect(exchange, "http://[::127.0.0.1]/admin"));
@@ -131,6 +136,19 @@ class PageFetcherTest {
 		assertThat(result.title()).isEqualTo("탭 제목");
 		assertThat(result.description()).isEqualTo("검색용 설명");
 		assertThat(result.thumbnailUrl()).isEqualTo("https://cdn.example.com/a.png");
+	}
+
+	@Test
+	void 썸네일_주소가_비어_있으면_페이지_주소를_쓰지_않는다() {
+		PageFetchResult result = fetcher.fetch(baseUrl + "/empty-image");
+
+		assertThat(result.isSuccess()).isTrue();
+		assertThat(result.thumbnailUrl()).isNull();
+	}
+
+	@Test
+	void 비었거나_http가_아닌_썸네일은_건너뛰고_다음_것을_쓴다() {
+		assertThat(fetcher.fetch(baseUrl + "/second-image").thumbnailUrl()).isEqualTo(baseUrl + "/images/og.png");
 	}
 
 	@Test

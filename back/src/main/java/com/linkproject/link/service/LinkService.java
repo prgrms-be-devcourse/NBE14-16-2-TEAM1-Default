@@ -107,6 +107,10 @@ public class LinkService {
 		if (request.collectionId() != null && !request.collectionId().equals(link.getCollectionId())) {
 			link.moveTo(linkLimitService.lockAndCheck(memberId, request.collectionId(), List.of(linkId)));
 		}
+		// 태그는 회원을, URL은 링크를 잠근다. 다른 수정과 잠그는 순서가 엇갈리지 않게 태그를 먼저 바꾼다
+		if (request.tagIds() != null) {
+			linkTagService.replaceTags(link, request.tagIds());
+		}
 		// 제목을 먼저 바꿔야, 지금 제목을 새 URL과 함께 보내도 자동 제목이 유지된다
 		if (request.title() != null) {
 			link.changeTitle(request.title());
@@ -116,9 +120,6 @@ public class LinkService {
 		}
 		if (request.memo() != null) {
 			link.changeMemo(request.memo());
-		}
-		if (request.tagIds() != null) {
-			linkTagService.replaceTags(link, request.tagIds());
 		}
 		return LinkDetailResponse.from(link, linkTagService.getTags(link));
 	}

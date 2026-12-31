@@ -8,11 +8,13 @@ import java.net.UnknownHostException;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.jsoup.Connection;
 import org.jsoup.Jsoup;
 import org.jsoup.UnsupportedMimeTypeException;
 import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -147,24 +149,30 @@ public class PageFetcher {
 	}
 
 	private static PageFetchResult toResult(Document document) {
-		String title = metaContent(document, "og:title", "content")
+		String title = metaContent(document, "og:title")
 				.orElseGet(() -> document.title().isBlank() ? null : document.title().strip());
-		String description = metaContent(document, "og:description", "content")
-				.or(() -> metaContent(document, "description", "content"))
+		String description = metaContent(document, "og:description")
+				.or(() -> metaContent(document, "description"))
 				.orElse(null);
-		// abs:는 상대 주소를 페이지 주소 기준의 절대 주소로 바꾼다
-		String thumbnailUrl = metaContent(document, "og:image", "abs:content")
+		// 상대 주소는 페이지 주소 기준의 절대 주소로 바꾼다
+		String thumbnailUrl = metas(document, "og:image")
+				.map(meta -> meta.absUrl("content"))
 				.filter(PageFetcher::isHttpUrl)
+				.findFirst()
 				.orElse(null);
 		return PageFetchResult.success(title, description, thumbnailUrl);
 	}
 
-	/** 비어 있지 않은 첫 meta 값. og 값은 property에 넣는 것이 표준이지만 name에 넣는 사이트도 있어 둘 다 본다. */
-	private static Optional<String> metaContent(Document document, String name, String attribute) {
-		return document.select("meta[property=%1$s], meta[name=%1$s]".formatted(name)).stream()
-				.map(meta -> meta.attr(attribute).replaceAll("\\s+", " ").strip())
-				.filter(content -> !content.isEmpty())
+	private static Optional<String> metaContent(Document document, String name) {
+		return metas(document, name)
+				.map(meta -> meta.attr("content").replaceAll("\\s+", " ").strip())
 				.findFirst();
+	}
+
+	/** 값이 비어 있지 않은 meta 태그. og 값은 property에 넣는 것이 표준이지만 name에 넣는 사이트도 있어 둘 다 본다. */
+	private static Stream<Element> metas(Document document, String name) {
+		return document.select("meta[property=%1$s], meta[name=%1$s]".formatted(name)).stream()
+				.filter(meta -> !meta.attr("content").isBlank());
 	}
 
 	/** javascript:, data: 같은 주소가 응답에 담기지 않게 한다. */
