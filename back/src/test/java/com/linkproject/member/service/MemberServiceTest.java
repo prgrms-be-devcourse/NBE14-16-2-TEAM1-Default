@@ -22,6 +22,8 @@ import com.linkproject.collection.entity.Collection;
 import com.linkproject.collection.repository.CollectionRepository;
 import com.linkproject.collection.service.CollectionService;
 import com.linkproject.global.error.BusinessException;
+import com.linkproject.global.token.SignedTokenProvider;
+import com.linkproject.global.token.SignedTokenPurpose;
 import com.linkproject.member.dto.MemberUpdateRequest;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.MemberStatus;
@@ -46,6 +48,9 @@ class MemberServiceTest {
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;
+
+	@Autowired
+	private SignedTokenProvider signedTokenProvider;
 
 	@MockitoSpyBean
 	private MemberRepository memberRepository;
@@ -140,6 +145,15 @@ class MemberServiceTest {
 		Long memberId = memberService.signup("user@example.com", PASSWORD, "링크왕");
 
 		memberService.updateMe(memberId, new MemberUpdateRequest(null, false));
+
+		assertThat(memberRepository.findById(memberId).orElseThrow().isEmailNotificationEnabled()).isFalse();
+	}
+
+	@Test
+	void 수신_거부로_끈_이메일_알림이_저장된다() {
+		Long memberId = memberService.signup("user@example.com", PASSWORD, "링크왕");
+
+		memberService.unsubscribeEmail(signedTokenProvider.create(SignedTokenPurpose.UNSUBSCRIBE, memberId));
 
 		assertThat(memberRepository.findById(memberId).orElseThrow().isEmailNotificationEnabled()).isFalse();
 	}
