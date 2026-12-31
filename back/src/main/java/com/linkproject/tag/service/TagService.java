@@ -1,6 +1,10 @@
 package com.linkproject.tag.service;
 
+import static java.util.stream.Collectors.toMap;
+
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -57,6 +61,17 @@ public class TagService {
 	/** 내 태그 목록 (TAG-04). 이름순이고 링크가 없는 태그도 나온다. */
 	public TagListResponse getMyTags(Long memberId) {
 		return new TagListResponse(tagRepository.findAllWithLinkCount(memberId));
+	}
+
+	public Map<String, List<Long>> getTagIdsByWord(Long memberId, List<String> words) {
+		if (words.isEmpty()) {
+			return Map.of();
+		}
+		List<Tag> tags = tagRepository.findAllByMemberId(memberId);
+		return words.stream().collect(toMap(word -> word, word -> tags.stream()
+			.filter(tag -> tag.getNameKey().replace(" ", "").contains(Tag.toNameKey(word)))
+			.map(Tag::getId)
+			.toList()));
 	}
 
 	/**
