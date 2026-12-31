@@ -26,7 +26,7 @@ import com.linkproject.member.repository.MemberRepository;
 
 import jakarta.persistence.EntityManager;
 
-/** 이슈 #18 완료 조건: 보낸 값만 수정, 빈 제목·빈 메모, 남의 링크 404, 보강 초기화. */
+/** 이슈 #18 완료 조건: 보낸 값만 수정, 빈 제목·빈 메모, 남의 링크 404, 설명·썸네일 초기화. */
 @SpringBootTest
 @Transactional
 class LinkUpdateServiceTest {
@@ -79,7 +79,7 @@ class LinkUpdateServiceTest {
 	}
 
 	@Test
-	void URL이_바뀌면_보강을_처음부터_다시_한다() {
+	void URL이_바뀌면_설명과_썸네일을_비우고_다시_가져온다() {
 		execute("update link set preview_status = 'FAILED' where id = :id");
 
 		LinkDetailResponse response = update("https://kotlinlang.org", null, null);
@@ -99,7 +99,7 @@ class LinkUpdateServiceTest {
 	@Test
 	void 페이지_제목으로_채워진_제목도_URL을_바꾸면_새_URL로_바뀐다() {
 		linkId = save("https://spring.io/guides", null, null);
-		entityManager.find(Link.class, linkId).completeEnrichment("Spring Guides");
+		entityManager.find(Link.class, linkId).completePreview("Spring Guides", "설명", "https://spring.io/og.png");
 
 		assertThat(update("https://kotlinlang.org", null, null).title()).isEqualTo("https://kotlinlang.org");
 	}
@@ -107,7 +107,7 @@ class LinkUpdateServiceTest {
 	@Test
 	void 지금_제목과_새_URL을_함께_보내도_자동_제목이_유지된다() {
 		linkId = save("https://spring.io/guides", null, null);
-		entityManager.find(Link.class, linkId).completeEnrichment("Spring Guides");
+		entityManager.find(Link.class, linkId).completePreview("Spring Guides", "설명", "https://spring.io/og.png");
 
 		assertThat(update("https://kotlinlang.org", "Spring Guides", null).title()).isEqualTo("https://kotlinlang.org");
 		assertThat(update("https://docs.oracle.com", null, null).title()).isEqualTo("https://docs.oracle.com");
@@ -118,7 +118,7 @@ class LinkUpdateServiceTest {
 		linkId = save("https://spring.io/guides", null, null);
 		LocalDateTime before = linkService.getLink(me.getId(), linkId).updatedAt();
 
-		entityManager.find(Link.class, linkId).completeEnrichment("Spring Guides");
+		entityManager.find(Link.class, linkId).completePreview("Spring Guides", "설명", "https://spring.io/og.png");
 		entityManager.flush();
 
 		LinkDetailResponse response = linkService.getLink(me.getId(), linkId);
@@ -142,7 +142,7 @@ class LinkUpdateServiceTest {
 	}
 
 	@Test
-	void 지금과_같은_URL을_보내면_보강을_다시_하지_않는다() {
+	void 지금과_같은_URL을_보내면_다시_가져오지_않는다() {
 		execute("update link set preview_status = 'DONE' where id = :id");
 
 		LinkDetailResponse response = update("https://spring.io/blog", null, null);
@@ -174,7 +174,7 @@ class LinkUpdateServiceTest {
 		return response;
 	}
 
-	/** 아직 기능이 없는 보강 상태를 SQL로 넣고, 다음 조회가 DB에서 다시 읽도록 비운다. */
+	/** 미리보기 상태를 SQL로 넣고, 다음 조회가 DB에서 다시 읽도록 비운다. */
 	private void execute(String sql) {
 		entityManager.flush();
 		entityManager.createNativeQuery(sql).setParameter("id", linkId).executeUpdate();

@@ -1,5 +1,6 @@
 package com.linkproject.link.service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -28,8 +29,9 @@ import com.linkproject.link.dto.LinkSummary;
 import com.linkproject.link.dto.LinkTagResponse;
 import com.linkproject.link.dto.LinkUpdateRequest;
 import com.linkproject.link.entity.Link;
-import com.linkproject.link.event.LinkEnrichRequestedEvent;
+import com.linkproject.link.event.LinkPreviewRequestedEvent;
 import com.linkproject.link.exception.LinkErrorCode;
+import com.linkproject.link.preview.PageFetchResult;
 import com.linkproject.link.repository.LinkRepository;
 import com.linkproject.link.util.UrlNormalizer;
 import com.linkproject.tag.service.LinkTagService;
@@ -71,7 +73,7 @@ public class LinkService {
 		if (request.tagIds() != null && !request.tagIds().isEmpty()) {
 			linkTagService.replaceTags(saved, request.tagIds());
 		}
-		eventPublisher.publishEvent(new LinkEnrichRequestedEvent(saved.getId()));
+		eventPublisher.publishEvent(new LinkPreviewRequestedEvent(saved.getId()));
 		return LinkSummary.from(saved, linkTagService.getTags(saved));
 	}
 
@@ -96,7 +98,7 @@ public class LinkService {
 	/**
 	 * 링크 수정 (LINK-04). 보낸 값만 바꾸고, 없거나 남의 링크면 40430, 없거나 남의 태그가 있으면 40480.
 	 * 태그만 바꾸면 수정일은 그대로다.
-	 * URL이 바뀌면 보강을 처음부터 다시 한다 (커밋 뒤 자동 보강 이벤트 발행).
+	 * URL이 바뀌면 설명·썸네일을 비우고 커밋 뒤에 다시 가져온다.
 	 * 서랍을 옮길 때(LINK-06) 내 서랍이 아니면 40420, 가득 찼으면 40932이고 다른 값도 바뀌지 않는다.
 	 */
 	@Transactional
@@ -105,18 +107,19 @@ public class LinkService {
 		if (request.collectionId() != null && !request.collectionId().equals(link.getCollectionId())) {
 			link.moveTo(linkLimitService.lockAndCheck(memberId, request.collectionId(), List.of(linkId)));
 		}
+		// 태그는 회원을, URL은 링크를 잠근다. 다른 수정과 잠그는 순서가 엇갈리지 않게 태그를 먼저 바꾼다
+		if (request.tagIds() != null) {
+			linkTagService.replaceTags(link, request.tagIds());
+		}
 		// 제목을 먼저 바꿔야, 지금 제목을 새 URL과 함께 보내도 자동 제목이 유지된다
 		if (request.title() != null) {
 			link.changeTitle(request.title());
 		}
 		if (request.url() != null && changeUrl(link, request.url())) {
-			eventPublisher.publishEvent(new LinkEnrichRequestedEvent(link.getId()));
+			eventPublisher.publishEvent(new LinkPreviewRequestedEvent(link.getId()));
 		}
 		if (request.memo() != null) {
 			link.changeMemo(request.memo());
-		}
-		if (request.tagIds() != null) {
-			linkTagService.replaceTags(link, request.tagIds());
 		}
 		return LinkDetailResponse.from(link, linkTagService.getTags(link));
 	}
@@ -162,30 +165,43 @@ public class LinkService {
 		links.forEach(link -> link.moveToTrash(now));
 	}
 
-	/** 자동 보강이 읽을 링크 URL. 그사이 링크가 삭제되었으면 비어 있다. */
-	public Optional<String> findUrlForEnrichment(Long linkId) {
+	/** 제목·설명·썸네일을 가져올 링크 URL. 그사이 링크가 삭제되었으면 비어 있다. */
+	public Optional<String> findUrlForPreview(Long linkId) {
 		return linkRepository.findById(linkId).map(Link::getUrl);
 	}
 
 	/**
-	 * 자동 보강 성공 결과를 저장한다. 제목을 바꿀지는 {@link Link}가 정한다.
-	 * 보강하는 사이 링크가 삭제되었거나 URL이 바뀌었으면 옛 URL의 결과이므로 저장하지 않는다.
+	 * 가져온 제목·설명·썸네일을 저장한다 (LINK-14). 제목을 바꿀지는 {@link Link}가 정한다.
+	 * 가져오는 사이 링크가 삭제되었거나 URL이 바뀌었으면 옛 URL의 결과이므로 저장하지 않는다.
 	 *
-	 * @param enrichedUrl 보강에 쓴 URL ({@link #findUrlForEnrichment}로 읽은 값)
+	 * @param fetchedUrl 가져온 URL ({@link #findUrlForPreview}로 읽은 값)
 	 */
 	@Transactional
-	public void completeEnrichment(Long linkId, String enrichedUrl, String title) {
-		findEnrichTarget(linkId, enrichedUrl).ifPresent(link -> link.completeEnrichment(title));
+	public void completePreview(Long linkId, String fetchedUrl, PageFetchResult page) {
+		findPreviewTarget(linkId, fetchedUrl).ifPresent(
+			link -> link.completePreview(page.title(), page.description(), page.thumbnailUrl()));
 	}
 
-	/** 자동 보강 실패를 남긴다. 링크가 삭제되었거나 URL이 바뀌었으면 남기지 않는다. */
+	/** 원문을 가져오지 못했다고 남긴다. 링크가 삭제되었거나 URL이 바뀌었으면 남기지 않는다. */
 	@Transactional
-	public void failEnrichment(Long linkId, String enrichedUrl) {
-		findEnrichTarget(linkId, enrichedUrl).ifPresent(Link::failEnrichment);
+	public void failPreview(Long linkId, String fetchedUrl) {
+		findPreviewTarget(linkId, fetchedUrl).ifPresent(Link::failPreview);
 	}
 
-	private Optional<Link> findEnrichTarget(Long linkId, String enrichedUrl) {
-		return linkRepository.findById(linkId).filter(link -> link.getUrl().equals(enrichedUrl));
+	/**
+	 * 오래 PENDING인 링크를 FAILED로 바꾼다. 서버가 꺼졌거나 대기열이 가득 차서 가져오지 못한 링크다.
+	 *
+	 * @param limit 저장하거나 고친 지 이만큼 지나면 바꾼다
+	 * @return 바꾼 링크 수
+	 */
+	@Transactional
+	public int failStalePreviews(Duration limit) {
+		return linkRepository.failPendingUpdatedBefore(LocalDateTime.now().minus(limit));
+	}
+
+	/** 확인한 뒤 저장하기 전에 URL이 바뀌지 않게 링크를 잠그고 읽는다. */
+	private Optional<Link> findPreviewTarget(Long linkId, String fetchedUrl) {
+		return linkRepository.findByIdForUpdate(linkId).filter(link -> link.getUrl().equals(fetchedUrl));
 	}
 
 	/**
@@ -234,6 +250,7 @@ public class LinkService {
 			return false;
 		}
 		link.changeUrl(url);
+		linkRepository.resetPreview(link.getId());
 		return true;
 	}
 

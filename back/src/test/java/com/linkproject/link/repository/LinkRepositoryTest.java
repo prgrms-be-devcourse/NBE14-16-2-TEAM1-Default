@@ -47,7 +47,7 @@ class LinkRepositoryTest {
 	}
 
 	@Test
-	void 새_링크는_보강_대기_안_읽음_즐겨찾기_아님으로_저장되고_생성_수정_시각이_채워진다() {
+	void 새_링크는_미리보기_대기_안_읽음_즐겨찾기_아님으로_저장되고_생성_수정_시각이_채워진다() {
 		Link saved = linkRepository.saveAndFlush(link(collection, "https://spring.io/blog", "Spring Blog"));
 
 		assertThat(saved.getId()).isNotNull();

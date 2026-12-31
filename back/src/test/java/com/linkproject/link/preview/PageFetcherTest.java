@@ -1,4 +1,4 @@
-package com.linkproject.ai.fetch;
+package com.linkproject.link.preview;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -38,7 +38,6 @@ class PageFetcherTest {
 	private static final Duration SHORT_TIMEOUT = Duration.ofMillis(500);
 	private static final int MAX_BODY_BYTES = 1024;
 	private static final int MAX_REDIRECTS = 3;
-	private static final int MAX_TEXT_LENGTH = 20;
 
 	private HttpServer server;
 	private String baseUrl;
@@ -51,7 +50,7 @@ class PageFetcherTest {
 			address -> !address.isLoopbackAddress() && UrlSafetyChecker.isInternalAddress(address));
 
 	private final PageFetcher fetcher = new PageFetcher(
-			loopbackAllowedChecker, TIMEOUT, MAX_BODY_BYTES, MAX_REDIRECTS, MAX_TEXT_LENGTH);
+			loopbackAllowedChecker, TIMEOUT, MAX_BODY_BYTES, MAX_REDIRECTS);
 
 	@BeforeEach
 	void startServer() throws IOException {
@@ -59,8 +58,24 @@ class PageFetcherTest {
 		server.setExecutor(Executors.newCachedThreadPool());
 		server.createContext("/page", exchange -> html(exchange, 200,
 				"<html><head><title>  스프링 가이드 </title><script>var secret = 1;</script></head>"
-						+ "<body><h1>Spring</h1>  <p>본문   내용입니다. 앞부분만 가져옵니다.</p></body></html>"));
+						+ "<body><h1>Spring</h1></body></html>"));
+		server.createContext("/og", exchange -> html(exchange, 200, """
+				<html><head><title>탭 제목</title><meta name="description" content="검색용 설명">
+				<meta property="og:title" content="  공유용
+				제목 "><meta property="og:description" content="공유용 설명">
+				<meta property="og:image" content="/images/og.png"></head></html>"""));
+		server.createContext("/empty-og", exchange -> html(exchange, 200, """
+				<html><head><title>탭 제목</title><meta property="og:title" content=" ">
+				<meta property="og:description" content=""><meta name="Description" content="검색용 설명">
+				<meta name="og:image" content="https://cdn.example.com/a.png"></head></html>"""));
+		server.createContext("/bad-image", exchange -> html(exchange, 200, """
+				<html><head><meta property="og:image" content="javascript:alert(1)"></head></html>"""));
 		server.createContext("/no-title", exchange -> html(exchange, 200, "<html><body>제목 없음</body></html>"));
+		server.createContext("/empty-image", exchange -> html(exchange, 200, """
+				<html><head><meta property="og:image" content=" "></head></html>"""));
+		server.createContext("/second-image", exchange -> html(exchange, 200, """
+				<html><head><meta property="og:image" content=""><meta property="og:image" content="data:image/png,a">
+				<meta property="og:image" content="/images/og.png"></head></html>"""));
 		server.createContext("/redirect", exchange -> redirect(exchange, "/page"));
 		server.createContext("/to-raw", exchange -> redirect(exchange, "/page?q=a b|c"));
 		server.createContext("/to-ipv6-loopback", exchange -> redirect(exchange, "http://[::127.0.0.1]/admin"));
@@ -84,7 +99,7 @@ class PageFetcherTest {
 		});
 		server.createContext("/pdf", exchange -> respond(exchange, 200, "application/pdf", "%PDF-1.4"));
 		server.createContext("/large", exchange -> html(exchange, 200,
-				"<html><title>큰 페이지</title><body>" + "가".repeat(10_000) + "</body></html>"));
+				"<html><title>큰 페이지</title><body>" + "가".repeat(10_000) + "<meta name='description' content='뒤쪽 설명'></body></html>"));
 		server.start();
 		baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
 	}
@@ -95,23 +110,61 @@ class PageFetcherTest {
 	}
 
 	@Test
-	void 제목과_공백을_정리한_본문_앞부분을_가져온다() {
+	void og_값이_없으면_title을_제목으로_쓴다() {
 		PageFetchResult result = fetcher.fetch(baseUrl + "/page");
 
 		assertThat(result.isSuccess()).isTrue();
 		assertThat(result.title()).isEqualTo("스프링 가이드");
-		assertThat(result.text()).isEqualTo("Spring 본문 내용입니다. 앞부분");
-		assertThat(result.text()).hasSize(MAX_TEXT_LENGTH).doesNotContain("secret");
+		assertThat(result.description()).isNull();
+		assertThat(result.thumbnailUrl()).isNull();
 		assertThat(result.failure()).isNull();
 	}
 
 	@Test
-	void 제목이_없으면_빈_문자열이다() {
+	void og_값을_먼저_쓰고_공백을_정리하며_썸네일은_절대_주소로_바꾼다() {
+		PageFetchResult result = fetcher.fetch(baseUrl + "/og");
+
+		assertThat(result.title()).isEqualTo("공유용 제목");
+		assertThat(result.description()).isEqualTo("공유용 설명");
+		assertThat(result.thumbnailUrl()).isEqualTo(baseUrl + "/images/og.png");
+	}
+
+	@Test
+	void og_값이_비어_있으면_title과_meta_description을_쓰고_name에_넣은_og도_읽는다() {
+		PageFetchResult result = fetcher.fetch(baseUrl + "/empty-og");
+
+		assertThat(result.title()).isEqualTo("탭 제목");
+		assertThat(result.description()).isEqualTo("검색용 설명");
+		assertThat(result.thumbnailUrl()).isEqualTo("https://cdn.example.com/a.png");
+	}
+
+	@Test
+	void 썸네일_주소가_비어_있으면_페이지_주소를_쓰지_않는다() {
+		PageFetchResult result = fetcher.fetch(baseUrl + "/empty-image");
+
+		assertThat(result.isSuccess()).isTrue();
+		assertThat(result.thumbnailUrl()).isNull();
+	}
+
+	@Test
+	void 비었거나_http가_아닌_썸네일은_건너뛰고_다음_것을_쓴다() {
+		assertThat(fetcher.fetch(baseUrl + "/second-image").thumbnailUrl()).isEqualTo(baseUrl + "/images/og.png");
+	}
+
+	@Test
+	void http가_아닌_썸네일_주소는_버린다() {
+		PageFetchResult result = fetcher.fetch(baseUrl + "/bad-image");
+
+		assertThat(result.isSuccess()).isTrue();
+		assertThat(result.thumbnailUrl()).isNull();
+	}
+
+	@Test
+	void 제목이_없으면_null이다() {
 		PageFetchResult result = fetcher.fetch(baseUrl + "/no-title");
 
 		assertThat(result.isSuccess()).isTrue();
-		assertThat(result.title()).isEmpty();
-		assertThat(result.text()).isEqualTo("제목 없음");
+		assertThat(result.title()).isNull();
 	}
 
 	@Test
@@ -172,7 +225,7 @@ class PageFetcherTest {
 	@Test
 	void 응답이_늦으면_시간_초과다() {
 		PageFetcher shortTimeoutFetcher = new PageFetcher(
-				loopbackAllowedChecker, SHORT_TIMEOUT, MAX_BODY_BYTES, MAX_REDIRECTS, MAX_TEXT_LENGTH);
+				loopbackAllowedChecker, SHORT_TIMEOUT, MAX_BODY_BYTES, MAX_REDIRECTS);
 
 		assertThat(shortTimeoutFetcher.fetch(baseUrl + "/slow").failure()).isEqualTo(PageFetchFailure.TIMEOUT);
 	}
@@ -187,7 +240,8 @@ class PageFetcherTest {
 		PageFetchResult result = fetcher.fetch(baseUrl + "/large");
 
 		assertThat(result.isSuccess()).isTrue();
-		assertThat(result.text()).hasSize(MAX_TEXT_LENGTH);
+		assertThat(result.title()).isEqualTo("큰 페이지");
+		assertThat(result.description()).as("최대 크기 뒤에 있는 값은 읽지 않는다").isNull();
 	}
 
 	@Test

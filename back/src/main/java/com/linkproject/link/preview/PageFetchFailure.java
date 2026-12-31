@@ -1,10 +1,10 @@
-package com.linkproject.ai.fetch;
+package com.linkproject.link.preview;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 페이지 가져오기 실패 사유. 링크 자동 보강이 실패 로그에 남긴다.
+ * 페이지 가져오기 실패 사유. 링크 미리보기가 실패 로그에 남긴다.
  */
 @Getter
 @RequiredArgsConstructor

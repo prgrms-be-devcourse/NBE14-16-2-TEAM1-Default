@@ -71,7 +71,7 @@ public class LinkController {
 
 	@Operation(summary = "링크 수정 (LINK-04, LINK-06)",
 		description = "보낸 값만 바꾼다. 제목을 빈 값으로 보내면 URL이 제목이 되고, 메모를 빈 값으로 보내면 메모를 지운다. "
-			+ "URL이 바뀌면 보강을 다시 한다. collectionId를 보내면 그 서랍으로 옮긴다. "
+			+ "URL이 바뀌면 설명·썸네일을 비우고 다시 가져온다. collectionId를 보내면 그 서랍으로 옮긴다. "
 			+ "태그는 보낸 목록으로 교체하고 []이면 모두 뗀다.")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "수정 성공")
 	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "입력값 오류·잘못된 URL",

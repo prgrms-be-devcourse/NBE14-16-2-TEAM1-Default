@@ -1,4 +1,4 @@
-package com.linkproject.ai.fetch;
+package com.linkproject.link.preview;
 
 import java.net.Inet4Address;
 import java.net.Inet6Address;
