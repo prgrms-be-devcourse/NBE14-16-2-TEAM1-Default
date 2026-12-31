@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.linkproject.link.event.LinksDeletedEvent;
 import com.linkproject.link.event.LinksTrashedEvent;
 import com.linkproject.reminder.entity.Notification;
 import com.linkproject.reminder.entity.NotificationType;
@@ -37,5 +38,12 @@ public class NotificationCleanupListener {
 		}
 		notificationLinkRepository.deleteByLinkIds(event.linkIds());
 		notificationRepository.deleteEmpty(notificationIds, DELETED_WHEN_EMPTY);
+	}
+
+	/** 휴지통으로 옮길 때 이미 정리했지만, 남은 연결이 있으면 링크를 지울 수 없으므로 한 번 더 지운다. */
+	@EventListener
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void onLinksDeleted(LinksDeletedEvent event) {
+		notificationLinkRepository.deleteByLinkIds(event.linkIds());
 	}
 }

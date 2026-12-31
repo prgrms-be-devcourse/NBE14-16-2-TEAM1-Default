@@ -1,5 +1,6 @@
 package com.linkproject.link.controller;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -22,7 +23,7 @@ import com.linkproject.link.dto.LinkCreateRequest;
 import com.linkproject.link.service.LinkService;
 import com.linkproject.member.entity.Member;
 
-/** 이슈 #109: 휴지통 조회·링크 복구의 응답 형식과 에러 응답. */
+/** 이슈 #109, #110: 휴지통 조회·링크 복구·영구 삭제·비우기의 응답 형식과 에러 응답. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -82,11 +83,46 @@ class TrashControllerTest {
 			restore(body)
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value(40000));
+			deletePermanently(body)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value(40000));
+		}
+	}
+
+	@Test
+	void 영구_삭제하면_휴지통에서_빠지고_다시_지우면_404다() throws Exception {
+		deletePermanently("{\"linkIds\": [" + linkId + "]}")
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.code").value(200));
+
+		mockMvc.perform(get("/api/trash/links").with(login))
+			.andExpect(jsonPath("$.content.totalElements").value(0));
+		deletePermanently("{\"linkIds\": [" + linkId + "]}")
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value(40430));
+	}
+
+	@Test
+	void 휴지통을_비우고_이미_비어_있어도_200이다() throws Exception {
+		for (int i = 0; i < 2; i++) {
+			mockMvc.perform(delete("/api/trash/links").with(login))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.code").value(200));
+			mockMvc.perform(get("/api/trash/links").with(login))
+				.andExpect(jsonPath("$.content.totalElements").value(0));
 		}
 	}
 
 	private ResultActions restore(String body) throws Exception {
-		return mockMvc.perform(post("/api/trash/links/restore").with(login)
+		return perform("/api/trash/links/restore", body);
+	}
+
+	private ResultActions deletePermanently(String body) throws Exception {
+		return perform("/api/trash/links/delete", body);
+	}
+
+	private ResultActions perform(String url, String body) throws Exception {
+		return mockMvc.perform(post(url).with(login)
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(body));
 	}

@@ -62,6 +62,12 @@ public class LinkTagService {
 			.toList());
 	}
 
+	/** 링크를 완전히 지우기 전에 태그 연결을 지운다. 태그는 남는다. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void deleteByLinkIds(List<Long> linkIds) {
+		linkTagRepository.deleteByLinkIds(linkIds);
+	}
+
 	/** 링크 하나에 붙은 태그. 이름순이고, 없으면 빈 목록이다. */
 	public List<LinkTagResponse> getTags(Link link) {
 		return getTags(List.of(link)).getOrDefault(link.getId(), List.of());

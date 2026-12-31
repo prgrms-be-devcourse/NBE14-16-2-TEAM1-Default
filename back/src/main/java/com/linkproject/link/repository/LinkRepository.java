@@ -9,10 +9,14 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.linkproject.link.entity.Link;
+
+import jakarta.persistence.LockModeType;
 
 /** 서랍·회원 조건은 collection.id·member.id로 건다 (서랍·회원을 조회하지 않고 FK 컬럼만 비교한다). */
 public interface LinkRepository extends JpaRepository<Link, Long>, JpaSpecificationExecutor<Link> {
@@ -71,4 +75,25 @@ public interface LinkRepository extends JpaRepository<Link, Long>, JpaSpecificat
 	/** 내 휴지통에 있는 링크만 조회한다. 없거나 남의 링크, 휴지통에 없는 링크는 결과에서 빠진다. */
 	@Query("select l from Link l where l.id in :linkIds and l.member.id = :memberId and l.deletedAt is not null")
 	List<Link> findAllInTrash(@Param("linkIds") List<Long> linkIds, @Param("memberId") Long memberId);
+
+	/** 내 링크를 잠근다. 휴지통에 있는지는 보지 않고, 그사이 완전히 지워진 링크만 결과에서 빠진다. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select l from Link l where l.id in :linkIds and l.member.id = :memberId order by l.id")
+	List<Link> findAllByIdsForUpdate(@Param("linkIds") List<Long> linkIds, @Param("memberId") Long memberId);
+
+	/** {@link #findAllInTrash}와 같고, 찾은 링크를 잠근다. 그사이 복구된 링크는 결과에서 빠진다. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select l from Link l where l.id in :linkIds and l.member.id = :memberId and l.deletedAt is not null "
+		+ "order by l.id")
+	List<Link> findAllInTrashForUpdate(@Param("linkIds") List<Long> linkIds, @Param("memberId") Long memberId);
+
+	/** 내 휴지통의 모든 링크를 잠그고 가져온다 (TRASH-05). */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select l from Link l where l.member.id = :memberId and l.deletedAt is not null order by l.id")
+	List<Link> findTrashByMemberIdForUpdate(@Param("memberId") Long memberId);
+
+	/** 링크를 완전히 지운다. 링크를 참조하는 행을 먼저 지워야 한다. */
+	@Modifying
+	@Query("delete from Link l where l.id in :linkIds")
+	void deleteByIds(@Param("linkIds") List<Long> linkIds);
 }
