@@ -87,10 +87,10 @@ public interface LinkRepository extends JpaRepository<Link, Long>, JpaSpecificat
 		+ "order by l.id")
 	List<Link> findAllInTrashForUpdate(@Param("linkIds") List<Long> linkIds, @Param("memberId") Long memberId);
 
-	/** 내 휴지통의 모든 링크를 잠그고 가져온다 (TRASH-05). */
+	/** 내 휴지통의 모든 링크를 잠그고 ID만 가져온다 (TRASH-05). */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("select l from Link l where l.member.id = :memberId and l.deletedAt is not null order by l.id")
-	List<Link> findTrashByMemberIdForUpdate(@Param("memberId") Long memberId);
+	@Query("select l.id from Link l where l.member.id = :memberId and l.deletedAt is not null order by l.id")
+	List<Long> findTrashByMemberIdForUpdate(@Param("memberId") Long memberId);
 
 	/** 링크를 완전히 지운다. 링크를 참조하는 행을 먼저 지워야 한다. */
 	@Modifying

@@ -80,7 +80,7 @@ public class TrashService {
 	/** 휴지통 비우기 (TRASH-05). 내 휴지통의 링크를 개수 제한 없이 모두 지운다. 비어 있어도 성공한다. */
 	@Transactional
 	public void empty(Long memberId) {
-		deletePermanently(linkRepository.findTrashByMemberIdForUpdate(memberId).stream().map(Link::getId).toList());
+		deletePermanently(linkRepository.findTrashByMemberIdForUpdate(memberId));
 	}
 
 	/** 링크를 참조하는 행(태그 연결, 알림 연결)을 먼저 지우고 링크를 지운다. 태그는 남는다. */
