@@ -78,6 +78,28 @@ public class AuthController {
 		return tokenResponse(authService.login(request.email(), request.password()));
 	}
 
+	@Operation(summary = "탈퇴 복구 (USER-07)",
+		description = "로그인이 40316으로 막힌 이메일 회원이 탈퇴한 지 30일 안에 계정을 되살린다. 복구하면 로그인과 같은 토큰을 준다. "
+			+ "정지된 회원은 복구만 되고 토큰 없이 40315로 응답한다.")
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "복구 성공",
+		useReturnTypeSchema = true,
+		content = @Content(examples = @ExampleObject(value = "{\"code\":200,\"message\":null,"
+			+ "\"content\":{\"accessToken\":\"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signature\"}}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+		description = "탈퇴 상태가 아니거나 30일이 지남, 입력값 오류",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(name = "40014 복구할 수 없음",
+			value = "{\"code\":40014,\"message\":\"복구할 수 없는 계정입니다.\",\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "이메일 또는 비밀번호가 틀림",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40115,\"message\":\"이메일 또는 비밀번호가 올바르지 않습니다.\",\"content\":null}")))
+	@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "정지된 회원 (복구는 저장됨)",
+		content = @Content(mediaType = "application/json", examples = @ExampleObject(
+			value = "{\"code\":40315,\"message\":\"정지된 회원입니다.\",\"content\":null}")))
+	@PostMapping("/restore")
+	public ResponseEntity<ApiResponse<LoginResponse>> restore(@Valid @RequestBody LoginRequest request) {
+		return tokenResponse(authService.restore(request.email(), request.password()));
+	}
+
 	@Operation(summary = "토큰 재발급 (AUTH-03)",
 		description = "쿠키의 Refresh Token으로 Access Token과 Refresh Token을 모두 새로 받는다. 이전 Refresh Token은 다시 쓸 수 없다. "
 			+ "쿠키는 로그인하면 브라우저가 저장하고 자동으로 보낸다.")
