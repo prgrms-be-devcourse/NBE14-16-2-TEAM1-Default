@@ -134,11 +134,6 @@ public class Member extends BaseTimeEntity {
 		this.lastAccessAt = now;
 	}
 
-	/** 소셜 로그인 회원인지. social_account 테이블이 생기면(#103) 그 행이 있는지로 바꾼다. */
-	public boolean isSocial() {
-		return password == null;
-	}
-
 	/** 정지됐는지. 탈퇴 여부는 {@link #isWithdrawn()}으로 따로 확인한다. */
 	public boolean isSuspended() {
 		return status == MemberStatus.SUSPENDED;

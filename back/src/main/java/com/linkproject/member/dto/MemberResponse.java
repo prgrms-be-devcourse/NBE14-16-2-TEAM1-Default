@@ -34,7 +34,7 @@ public record MemberResponse(
 	LocalDateTime createdAt
 ) {
 
-	public static MemberResponse from(Member member) {
+	public static MemberResponse from(Member member, boolean isSocial) {
 		return new MemberResponse(
 			member.getId(),
 			member.getEmail(),
@@ -42,7 +42,7 @@ public record MemberResponse(
 			member.getProfileImage(),
 			member.getRole(),
 			member.isEmailNotificationEnabled(),
-			member.isSocial(),
+			isSocial,
 			member.getCreatedAt()
 		);
 	}

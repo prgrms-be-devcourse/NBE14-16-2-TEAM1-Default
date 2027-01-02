@@ -19,3 +19,6 @@ spring:
 
 cors:
   allowed-origins: ${FRONTEND_ORIGINS:http://localhost:3000}
+
+social-login:
+  api-origin: ${API_ORIGIN:http://localhost:8080}

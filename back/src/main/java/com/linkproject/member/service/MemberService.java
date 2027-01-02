@@ -20,8 +20,11 @@ import com.linkproject.member.dto.MemberResponse;
 import com.linkproject.member.dto.MemberUpdateRequest;
 import com.linkproject.member.entity.Member;
 import com.linkproject.member.entity.Role;
+import com.linkproject.member.entity.SocialAccount;
+import com.linkproject.member.entity.SocialProvider;
 import com.linkproject.member.exception.MemberErrorCode;
 import com.linkproject.member.repository.MemberRepository;
+import com.linkproject.member.repository.SocialAccountRepository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -36,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 public class MemberService {
 
 	private final MemberRepository memberRepository;
+	private final SocialAccountRepository socialAccountRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final CollectionService collectionService;
 	private final RefreshTokenService refreshTokenService;
@@ -76,6 +80,23 @@ public class MemberService {
 		return normalizedEmail;
 	}
 
+	/**
+	 * 소셜 회원 가입 (AUTH-05). 비밀번호가 없는 회원과 소셜 계정, 기본 서랍을 함께 만든다.
+	 * 같은 이메일의 회원이 이미 있으면 계정을 합치지 않고 가입을 막는다.
+	 */
+	@Transactional
+	public Member signupSocial(SocialProvider provider, String providerUserId, String email, String nickname) {
+		Member member = Member.create(getAvailableEmail(email), null, nickname);
+		register(member);
+		socialAccountRepository.save(SocialAccount.create(member, provider, providerUserId));
+		return member;
+	}
+
+	/** 소셜 서비스의 회원 번호로 회원을 찾는다. 소셜 이메일은 바뀔 수 있어 쓰지 않는다. */
+	public Optional<Member> findSocialMember(SocialProvider provider, String providerUserId) {
+		return socialAccountRepository.findMember(provider, providerUserId);
+	}
+
 	private Long register(Member member) {
 		Member saved = saveMember(member);
 		collectionService.createDefaultCollection(saved);
@@ -96,7 +117,7 @@ public class MemberService {
 
 	/** 내 정보 조회 (USER-01). */
 	public MemberResponse getMe(Long memberId) {
-		return MemberResponse.from(getMember(memberId));
+		return toResponse(getMember(memberId));
 	}
 
 	/** 내 정보 수정 (USER-02). 보낸 값만 바꾼다. 닉네임은 중복을 허용하고 비밀번호를 묻지 않는다. */
@@ -106,7 +127,7 @@ public class MemberService {
 		if (request.nickname() != null) {
 			member.changeNickname(request.nickname());
 		}
-		return MemberResponse.from(member);
+		return toResponse(member);
 	}
 
 	/**
@@ -116,7 +137,7 @@ public class MemberService {
 	@Transactional
 	public void changePassword(Long memberId, String currentPassword, String newPassword) {
 		Member member = getMemberForUpdate(memberId);
-		if (member.isSocial()) {
+		if (isSocial(member)) {
 			throw new BusinessException(MemberErrorCode.SOCIAL_MEMBER_NOT_ALLOWED);
 		}
 		checkPassword(member, currentPassword);
@@ -141,7 +162,7 @@ public class MemberService {
 		if (member.getRole() == Role.ADMIN) {
 			throw new BusinessException(MemberErrorCode.WITHDRAWAL_NOT_ALLOWED);
 		}
-		if (!member.isSocial()) {
+		if (!isSocial(member)) {
 			checkPassword(member, password);
 		}
 		member.withdraw(LocalDateTime.now());
@@ -174,6 +195,15 @@ public class MemberService {
 		if (!passwordEncoder.matches(password, member.getPassword())) {
 			throw new BusinessException(MemberErrorCode.WRONG_PASSWORD);
 		}
+	}
+
+	private MemberResponse toResponse(Member member) {
+		return MemberResponse.from(member, isSocial(member));
+	}
+
+	/** 소셜 로그인 회원인지. 비밀번호가 없는지가 아니라 소셜 계정이 있는지로 확인한다. */
+	private boolean isSocial(Member member) {
+		return socialAccountRepository.existsByMemberId(member.getId());
 	}
 
 	private Member getMemberForUpdate(Long memberId) {
