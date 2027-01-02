@@ -210,11 +210,11 @@ class SocialLoginControllerTest {
 	}
 
 	@Test
-	void 지원하지_않는_소셜_서비스는_404다() throws Exception {
+	void 지원하지_않는_소셜_서비스는_INVALID_TYPE이다() throws Exception {
 		for (String path : new String[] {"/naver", "/KAKAO", "/naver/callback"}) {
 			mockMvc.perform(get("/api/auth/oauth2" + path))
-				.andExpect(status().isNotFound())
-				.andExpect(jsonPath("$.code").value(40400));
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value(40001));
 		}
 	}
 
@@ -223,8 +223,8 @@ class SocialLoginControllerTest {
 		String callback = "$.paths['/api/auth/oauth2/{provider}/callback'].get";
 		mockMvc.perform(get("/v3/api-docs"))
 			.andExpect(jsonPath("$.paths['/api/auth/oauth2/{provider}'].get.responses.keys()")
-				.value(Matchers.containsInAnyOrder("302", "404")))
-			.andExpect(jsonPath(callback + ".responses.keys()").value(Matchers.containsInAnyOrder("302", "404")))
+				.value(Matchers.containsInAnyOrder("302", "400")))
+			.andExpect(jsonPath(callback + ".responses.keys()").value(Matchers.containsInAnyOrder("302", "400")))
 			.andExpect(jsonPath(callback + ".security").doesNotExist())
 			.andExpect(jsonPath(callback + ".description").value(Matchers.stringContainsInOrder(
 				"40019", "40910", "40118", "40014", "40316", "40315")));

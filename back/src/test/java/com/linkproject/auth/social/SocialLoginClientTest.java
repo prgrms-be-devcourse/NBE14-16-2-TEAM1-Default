@@ -8,10 +8,13 @@ import java.util.Map;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -20,6 +23,7 @@ import com.linkproject.global.error.BusinessException;
 import com.linkproject.member.entity.SocialProvider;
 
 @SpringBootTest
+@ExtendWith(OutputCaptureExtension.class)
 class SocialLoginClientTest {
 
 	private static final FakeSocialServer SERVER = new FakeSocialServer();
@@ -93,6 +97,16 @@ class SocialLoginClientTest {
 		for (String code : new String[] {"expired", "no-id", "broken"}) {
 			assertAuthFailed(client, code);
 		}
+	}
+
+	@Test
+	void 로그에는_상태_코드와_error만_남고_인가_코드는_남지_않는다(CapturedOutput output) {
+		SERVER.addUser("secret-broken-code", "secret-broken-code");
+
+		assertAuthFailed(client, "secret-expired-code");
+		assertAuthFailed(client, "secret-broken-code");
+
+		assertThat(output).contains("HTTP 400, error=invalid_grant").doesNotContain("secret-");
 	}
 
 	@Test

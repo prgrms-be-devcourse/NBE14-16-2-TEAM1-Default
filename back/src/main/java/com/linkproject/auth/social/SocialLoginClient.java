@@ -75,10 +75,11 @@ public class SocialLoginClient {
 			}
 			return socialUser;
 		} catch (RestClientResponseException exception) {
-			throw failed(provider, "HTTP " + exception.getStatusCode().value() + " "
-				+ exception.getResponseBodyAsString());
+			throw failed(provider, "HTTP " + exception.getStatusCode().value() + ", error="
+				+ getError(exception));
 		} catch (RestClientException exception) {
-			throw failed(provider, exception.getMessage());
+			// 메시지에는 받은 응답의 일부가 들어갈 수 있어 예외 종류만 남긴다
+			throw failed(provider, exception.getClass().getSimpleName());
 		}
 	}
 
@@ -101,6 +102,16 @@ public class SocialLoginClient {
 			throw failed(provider, "토큰 응답에 access_token이 없음");
 		}
 		return accessToken;
+	}
+
+	/** 응답에는 인가 코드가 들어 있을 수 있으므로 error 값만 꺼낸다. */
+	private static String getError(RestClientResponseException exception) {
+		try {
+			JsonNode body = exception.getResponseBodyAs(JsonNode.class);
+			return body == null ? null : text(body.path("error"));
+		} catch (RuntimeException ignored) {
+			return null; // JSON이 아닌 응답
+		}
 	}
 
 	private static SocialUser parse(SocialProvider provider, JsonNode user) {

@@ -71,9 +71,9 @@ public class SocialLoginController {
 	@ApiResponse(responseCode = "302", description = "소셜 로그인 페이지로 이동", content = @Content,
 		headers = @Header(name = HttpHeaders.LOCATION, schema = @Schema(type = "string",
 			example = "https://kauth.kakao.com/oauth/authorize?response_type=code&client_id=...&state=...")))
-	@ApiResponse(responseCode = "404", description = "지원하지 않는 소셜 서비스",
+	@ApiResponse(responseCode = "400", description = "지원하지 않는 소셜 서비스",
 		content = @Content(mediaType = "application/json", examples = @ExampleObject(
-			value = "{\"code\":40400,\"message\":\"요청한 주소를 찾을 수 없습니다.\",\"content\":null}")))
+			value = "{\"code\":40001,\"message\":\"요청 값의 타입이 올바르지 않습니다.\",\"content\":null}")))
 	@GetMapping
 	public ResponseEntity<Void> start(
 		@Parameter(description = "kakao 또는 google", example = "kakao") @PathVariable String provider) {
@@ -94,9 +94,9 @@ public class SocialLoginController {
 	@ApiResponse(responseCode = "302", description = "프론트의 /oauth/callback으로 이동", content = @Content,
 		headers = @Header(name = HttpHeaders.LOCATION, schema = @Schema(type = "string",
 			example = "http://localhost:3000/oauth/callback?error=40118")))
-	@ApiResponse(responseCode = "404", description = "지원하지 않는 소셜 서비스",
+	@ApiResponse(responseCode = "400", description = "지원하지 않는 소셜 서비스",
 		content = @Content(mediaType = "application/json", examples = @ExampleObject(
-			value = "{\"code\":40400,\"message\":\"요청한 주소를 찾을 수 없습니다.\",\"content\":null}")))
+			value = "{\"code\":40001,\"message\":\"요청 값의 타입이 올바르지 않습니다.\",\"content\":null}")))
 	@GetMapping("/callback")
 	public ResponseEntity<Void> callback(
 		@Parameter(description = "kakao 또는 google", example = "kakao") @PathVariable String provider,
@@ -121,12 +121,12 @@ public class SocialLoginController {
 		}
 	}
 
-	/** URL에는 소문자만 쓴다. */
+	/** URL에는 소문자만 쓴다. 지원하지 않는 값이면 다른 Enum 값과 같게 INVALID_TYPE이다. */
 	private static SocialProvider parse(String provider) {
 		return Arrays.stream(SocialProvider.values())
 			.filter(value -> value.name().toLowerCase(Locale.ROOT).equals(provider))
 			.findFirst()
-			.orElseThrow(() -> new BusinessException(CommonErrorCode.NOT_FOUND));
+			.orElseThrow(() -> new BusinessException(CommonErrorCode.INVALID_TYPE));
 	}
 
 	private String createState() {

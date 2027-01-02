@@ -59,7 +59,7 @@ public class FakeSocialServer {
 		if (usersByCode.containsKey(code)) {
 			respond(exchange, 200, "{\"access_token\":\"" + code + "\"}");
 		} else {
-			respond(exchange, 400, "{\"error\":\"invalid_grant\"}");
+			respond(exchange, 400, "{\"error\":\"invalid_grant\",\"error_description\":\"code=" + code + "\"}");
 		}
 	}
 
